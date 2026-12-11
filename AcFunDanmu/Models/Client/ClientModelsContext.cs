@@ -1,7 +1,8 @@
-﻿using System.Text.Json.Serialization;
+using System.Text.Json.Serialization;
 
 namespace AcFunDanmu.Models.Client
 {
+    [JsonSourceGenerationOptions(PropertyNameCaseInsensitive = true)]
     [JsonSerializable(typeof(SignIn))]
     [JsonSerializable(typeof(SafetyId))]
     [JsonSerializable(typeof(MidgroundToken))]

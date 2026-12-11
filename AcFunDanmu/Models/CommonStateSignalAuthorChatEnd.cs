@@ -118,9 +118,11 @@ namespace AcFunDanmu {
     /// <summary>Field number for the "endLiveId" field.</summary>
     public const int EndLiveIdFieldNumber = 3;
     private string endLiveId_ = "";
-    /// <summary>
-    /// endSourceLiveId
-    /// </summary>
+    /**
+     * <summary>
+     *  endSourceLiveId
+     * </summary>
+     */
     [global::System.Diagnostics.DebuggerNonUserCodeAttribute]
     [global::System.CodeDom.Compiler.GeneratedCode("protoc", null)]
     public string EndLiveId {
@@ -261,7 +263,11 @@ namespace AcFunDanmu {
     #else
       uint tag;
       while ((tag = input.ReadTag()) != 0) {
-        switch(tag) {
+      if ((tag & 7) == 4) {
+        // Abort on any end group tag.
+        return;
+      }
+      switch(tag) {
           default:
             _unknownFields = pb::UnknownFieldSet.MergeFieldFrom(_unknownFields, input);
             break;
@@ -288,7 +294,11 @@ namespace AcFunDanmu {
     void pb::IBufferMessage.InternalMergeFrom(ref pb::ParseContext input) {
       uint tag;
       while ((tag = input.ReadTag()) != 0) {
-        switch(tag) {
+      if ((tag & 7) == 4) {
+        // Abort on any end group tag.
+        return;
+      }
+      switch(tag) {
           default:
             _unknownFields = pb::UnknownFieldSet.MergeFieldFrom(_unknownFields, ref input);
             break;

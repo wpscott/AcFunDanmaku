@@ -103,9 +103,11 @@ namespace AcFunDanmu {
     /// <summary>Field number for the "sharePlatformId" field.</summary>
     public const int SharePlatformIdFieldNumber = 2;
     private int sharePlatformId_;
-    /// <summary>
-    /// platformId
-    /// </summary>
+    /**
+     * <summary>
+     *  platformId
+     * </summary>
+     */
     [global::System.Diagnostics.DebuggerNonUserCodeAttribute]
     [global::System.CodeDom.Compiler.GeneratedCode("protoc", null)]
     public int SharePlatformId {
@@ -118,9 +120,11 @@ namespace AcFunDanmu {
     /// <summary>Field number for the "sharePlatformIcon" field.</summary>
     public const int SharePlatformIconFieldNumber = 3;
     private string sharePlatformIcon_ = "";
-    /// <summary>
-    /// platformIcon
-    /// </summary>
+    /**
+     * <summary>
+     *  platformIcon
+     * </summary>
+     */
     [global::System.Diagnostics.DebuggerNonUserCodeAttribute]
     [global::System.CodeDom.Compiler.GeneratedCode("protoc", null)]
     public string SharePlatformIcon {
@@ -292,7 +296,11 @@ namespace AcFunDanmu {
     #else
       uint tag;
       while ((tag = input.ReadTag()) != 0) {
-        switch(tag) {
+      if ((tag & 7) == 4) {
+        // Abort on any end group tag.
+        return;
+      }
+      switch(tag) {
           default:
             _unknownFields = pb::UnknownFieldSet.MergeFieldFrom(_unknownFields, input);
             break;
@@ -326,7 +334,11 @@ namespace AcFunDanmu {
     void pb::IBufferMessage.InternalMergeFrom(ref pb::ParseContext input) {
       uint tag;
       while ((tag = input.ReadTag()) != 0) {
-        switch(tag) {
+      if ((tag & 7) == 4) {
+        // Abort on any end group tag.
+        return;
+      }
+      switch(tag) {
           default:
             _unknownFields = pb::UnknownFieldSet.MergeFieldFrom(_unknownFields, ref input);
             break;

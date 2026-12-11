@@ -1,11 +1,13 @@
-﻿#pragma warning disable CS8618
+#pragma warning disable CS8618
 namespace AcFunDanmu.Models.Client;
 
 using System.Text.Json.Serialization;
 
 public sealed record Play
 {
-    [JsonPropertyName("Result")]
+    // The wire uses lowercase "result"; binding "Result" meant the value never arrived, so the error check in
+    // Client.Initialize could never fire and an offline room looked like a successful start.
+    [JsonPropertyName("result")]
     public int Result { get; set; } // 129004: LiveNotOpen, 129015 UserBanned, 380205 LiveNotPaid
 
     [JsonPropertyName("error_msg")] public string ErrorMsg { get; set; }
