@@ -25,7 +25,7 @@ public sealed record LinkIdentity(
 {
     public static LinkIdentity ForPrivateMessages(long userId, string serviceToken, byte[] securityKey,
         CookieContainer cookies, string? deviceId = null) =>
-        new(13, userId, "ACFUN_APP", "PC_WEB", "mainApp", serviceToken, securityKey, cookies, deviceId);
+        new(0, userId, "ACFUN_APP", "PC_WEB", string.Empty, serviceToken, securityKey, cookies, deviceId);
 }
 
 /// <summary>
@@ -134,11 +134,12 @@ internal sealed class LinkConnection : IAsyncDisposable
     /// <summary>The <c>Basic.Register</c> request, framed and ready to send.</summary>
     public byte[] RegisterRequest() => EncodeWithServiceToken(Command.REGISTER, new Im.Basic.RegisterRequest
     {
-        AppInfo = new AppInfo { SdkVersion = "kwai-acfun-live-link", LinkVersion = "2.13.8" },
+        AppInfo = new AppInfo { SdkVersion = "2.13.11-rc.2", LinkVersion = "2.13.8" },
         DeviceInfo = new DeviceInfo
         {
             PlatformType = DeviceInfo.Types.PlatformType.H5Windows,
             DeviceModel = "h5",
+            DeviceId = _identity.DeviceId ?? string.Empty,
         },
         PresenceStatus = Im.Basic.RegisterRequest.Types.PresenceStatus.KPresenceOnline,
         AppActiveStatus = Im.Basic.RegisterRequest.Types.ActiveStatus.KAppInForeground,

@@ -274,7 +274,7 @@ namespace AcFunDanmu
         {
             if (_userId <= 0 || string.IsNullOrEmpty(_serviceToken) || _securityKey == null) return null;
 
-            return LinkIdentity.ForPrivateMessages(_userId, _serviceToken, _securityKey, CookieContainer, DeviceId);
+            return LinkIdentity.ForPrivateMessages(_userId, _serviceToken, _securityKey, CookieContainer, ImDeviceId);
         }
 
         private static HttpClient CreateHttpClient(string referer) => CreateHttpClient(new Uri(referer));
@@ -331,6 +331,19 @@ namespace AcFunDanmu
         public static readonly ConcurrentDictionary<long, GiftInfo> Gifts = new();
 
         private static readonly CookieContainer CookieContainer = new();
+
+    /// <summary>
+    /// The device id the private-message socket reports, in the <c>web_</c> form the web client uses.
+    /// </summary>
+    /// <remarks>The value comes from the machine and user, so it stays the same between runs and the server sees one device.</remarks>
+    private static readonly string ImDeviceId = CreateImDeviceId();
+
+    private static string CreateImDeviceId()
+    {
+        var seed = System.Text.Encoding.UTF8.GetBytes($"{Environment.MachineName}|{Environment.UserName}");
+        var hash = System.Security.Cryptography.SHA256.HashData(seed);
+        return "web_" + Convert.ToHexString(hash)[..16];
+    }
         private static readonly string DeviceId = Guid.NewGuid().ToString("D");
         private static bool _isSignIn;
 
