@@ -162,7 +162,7 @@ internal class Program
         message.FromUid == selfUid ? message.ToUid : message.FromUid != 0 ? message.FromUid : message.TargetId;
 
     private static string FormatTime(long timestampMs) =>
-        DateTimeOffset.FromUnixTimeMilliseconds(timestampMs).ToLocalTime().ToString("HH:mm:ss");
+        DateTimeOffset.FromUnixTimeMilliseconds(timestampMs).ToLocalTime().ToString("yyyy-MM-dd HH:mm:ss");
 
     private static string SenderLabel(long fromUid, long selfUid) =>
         fromUid == selfUid ? "me" : fromUid == 0 ? "?" : fromUid.ToString(CultureInfo.InvariantCulture);
@@ -196,16 +196,16 @@ internal class Program
         await Task.Delay(TimeSpan.FromSeconds(10)).ConfigureAwait(false);
 
         foreach (var (conversation, bySender) in
-                 collected.OrderByDescending(pair => pair.Value.Sum(sender => sender.Value.Count)))
+                 collected.OrderByDescending(pair => pair.Value.Max(sender => sender.Value.Max(m => m.TimestampMs))))
         {
             var total = bySender.Sum(sender => sender.Value.Count);
             Console.WriteLine($"\n=== conversation {conversation}: {total} message(s) ===");
 
-            foreach (var (fromUid, list) in bySender.OrderBy(pair => pair.Key))
+            foreach (var (fromUid, list) in bySender.OrderBy(pair => pair.Value.Min(m => m.TimestampMs)))
             {
                 Console.WriteLine($"  [{SenderLabel(fromUid, selfUid)}] {list.Count} message(s)");
 
-                foreach (var message in list.OrderBy(m => m.TimestampMs))
+                foreach (var message in list.OrderBy(m => m.TimestampMs).ThenBy(m => m.SeqId))
                     Console.WriteLine($"    {FormatTime(message.TimestampMs)}  {Body(message)}");
             }
         }
