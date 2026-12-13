@@ -221,6 +221,15 @@ internal class Program
                     Console.WriteLine($"    {FormatTime(message.TimestampMs)}  {Body(message)}");
             }
         }
+
+        var byType = collected.Values
+            .SelectMany(senders => senders.Values)
+            .SelectMany(list => list)
+            .GroupBy(message => message.ContentType is null ? $"unknown({message.RawContentType})" : message.ContentType.ToString())
+            .OrderByDescending(group => group.Count())
+            .Select(group => $"{group.Key} x{group.Count()}");
+
+        Console.WriteLine($"\ntypes: {string.Join(", ", byType)}");
     }
 
 
