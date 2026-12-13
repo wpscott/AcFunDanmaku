@@ -49,7 +49,8 @@ internal class Program
             var targets = positional.Length > 1 && long.TryParse(positional[1], out var target) ? new[] { target } : [];
 
             // Grouped output is the default; --stream keeps the socket open and prints messages as they arrive.
-            return RunPrivateMessageAsync(imagePath, targets, args.Contains("--stream"), args.Contains("--backfill"));
+            return RunPrivateMessageAsync(imagePath, targets, args.Contains("--stream"), args.Contains("--backfill"),
+                args.Contains("--anonymous"));
         }
 
         if (args.Length == 0 || !long.TryParse(args[0], out var id)) return Task.CompletedTask;
@@ -102,7 +103,8 @@ internal class Program
     /// This checks the saved cookies by exchanging them for an app token; rejected cookies yield a visitor token,
     /// which cannot own a mailbox. It writes the code to a PNG because a terminal cannot render it reliably.
     /// </remarks>
-    private static async Task RunPrivateMessageAsync(string imagePath, long[] pullTargets, bool stream = false, bool backfill = false)
+    private static async Task RunPrivateMessageAsync(string imagePath, long[] pullTargets, bool stream = false,
+        bool backfill = false, bool anonymous = false)
     {
         using var loggerFactory = new LoggerFactory().AddSerilog();
         await using var client = new Client(loggerFactory.CreateLogger<Client>());
@@ -139,7 +141,7 @@ internal class Program
 
         if (!stream && backfill)
         {
-            await RunGroupedAsync(im, identity.UserId).ConfigureAwait(false);
+            await RunGroupedAsync(im, identity.UserId, anonymous).ConfigureAwait(false);
             return;
         }
 
@@ -151,16 +153,25 @@ internal class Program
             return;
         }
 
-        Subscribe(im, identity.UserId);
+        Subscribe(im, identity.UserId, anonymous);
 
         await im.RunAsync();
     }
 
-    private static void Subscribe(ImClient im, long selfUid)
+    private static void Subscribe(ImClient im, long selfUid, bool anonymous = false)
     {
         im.MessageReceived += (_, message) =>
+        {
+            if (anonymous)
+            {
+                Log.Information("IM {Time} received a private message ({Type})", FormatTime(message.TimestampMs),
+                    message.ContentType);
+                return;
+            }
+
             Log.Information("IM {Time} {Sender} -> {TargetId} {Type}: {Body}", FormatTime(message.TimestampMs),
                 SenderLabel(message.FromUid, selfUid), message.TargetId, message.ContentType, Body(message));
+        };
 
         im.UnknownContentType += (_, message) =>
             Log.Information("IM {TargetId} unknown contentType {RawContentType}: {Length} bytes", message.TargetId,
@@ -185,7 +196,7 @@ internal class Program
         null => $"unknown contentType {message.RawContentType}",
         _ => $"<{message.ContentType}, {message.Content.Length} bytes>",
     };
-    private static async Task RunGroupedAsync(ImClient im, long selfUid)
+    private static async Task RunGroupedAsync(ImClient im, long selfUid, bool anonymous = false)
     {
         var collected = new ConcurrentDictionary<long, ConcurrentDictionary<long, List<ImMessage>>>();
 
@@ -194,7 +205,7 @@ internal class Program
             var bySender = collected.GetOrAdd(ConversationOf(message, selfUid),
                 _ => new ConcurrentDictionary<long, List<ImMessage>>());
             var list = bySender.GetOrAdd(message.FromUid, _ => new List<ImMessage>());
-            lock (list) list.Add(message);
+            lock (list) list.Add(anonymous ? message.Redacted() : message);
         };
 
         im.UnknownContentType += (_, message) =>
@@ -211,14 +222,20 @@ internal class Program
                  collected.OrderByDescending(pair => pair.Value.Max(sender => sender.Value.Max(m => m.TimestampMs))))
         {
             var total = bySender.Sum(sender => sender.Value.Count);
-            Console.WriteLine($"\n=== conversation {conversation}: {total} message(s) ===");
+            Console.WriteLine(anonymous
+                ? $"\n=== anonymous: {total} message(s) ==="
+                : $"\n=== conversation {conversation}: {total} message(s) ===");
 
             foreach (var (fromUid, list) in bySender.OrderBy(pair => pair.Value.Min(m => m.TimestampMs)))
             {
-                Console.WriteLine($"  [{SenderLabel(fromUid, selfUid)}] {list.Count} message(s)");
+                Console.WriteLine(anonymous
+                    ? $"  [hidden] {list.Count} message(s)"
+                    : $"  [{SenderLabel(fromUid, selfUid)}] {list.Count} message(s)");
 
                 foreach (var message in list.OrderBy(m => m.TimestampMs).ThenBy(m => m.SeqId))
-                    Console.WriteLine($"    {FormatTime(message.TimestampMs)}  {Body(message)}");
+                    Console.WriteLine(anonymous
+                        ? $"    {FormatTime(message.TimestampMs)}  (content hidden)"
+                        : $"    {FormatTime(message.TimestampMs)}  {Body(message)}");
             }
         }
 

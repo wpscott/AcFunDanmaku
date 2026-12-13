@@ -23,7 +23,19 @@ public sealed record ImMessage(
     ImcMessageType? ContentType,
     int RawContentType,
     string Title,
-    ByteString Content);
+    ByteString Content)
+{
+    /// <summary>A copy that keeps the type, sequence and time but drops the participants and the body.</summary>
+    /// <remarks>This lets a log or a telemetry pipeline record that a message arrived without recording it.</remarks>
+    public ImMessage Redacted() => this with
+    {
+        TargetId = 0,
+        FromUid = 0,
+        ToUid = 0,
+        Title = string.Empty,
+        Content = ByteString.Empty,
+    };
+}
 
 /// <summary>A push this client does not model. Surfaced rather than dropped, so nothing is silently lost.</summary>
 public sealed record ImUnknownPush(string Command, int ContentType, ByteString Payload);
