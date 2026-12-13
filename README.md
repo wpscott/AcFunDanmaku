@@ -1,5 +1,5 @@
 # AcFunDanmaku
-AcFunDanmaku是用 C# 和 .NetStandard 2.1 编写的AcFun直播弹幕工具。
+AcFunDanmaku是用 C# 和 .NET 10 编写的AcFun直播弹幕工具。
 
 ## AcFunDanmu 
 AcFun直播弹幕解析工具。
@@ -29,6 +29,9 @@ client.Start(主播ID);
 1. 编译
 2. 运行`AcFunDanmuConsole.exe 用户ID（如：69065、23682490或156843）`
 3. 查看弹幕
+4. 可选：追加第二个参数`im`（如`AcFunDanmuConsole.exe 156843 im`），在弹幕socket之外再并联一个私信socket。访客账号能注册成功，但私信列表为空
+5. 发布：运行`tools/publish.ps1`。它会定位MSVC工具链（NativeAOT需要`vswhere.exe`，缺失时脚本会自动补PATH）、删除ILCompiler生成的约38 MB pdb，并检查产物是否满足30 MB的体积门槛。直接`dotnet publish`会留下pdb，产物约47 MB
+6. 提交前自检：运行`tools/verify-all.ps1`，依次检查Release/Debug编译、测试、proto重新生成一致性、发布体积门槛，任何一项失败都会返回非0。CI执行的就是同一个脚本
 
 # 有问题？
 1. 提交Issue
