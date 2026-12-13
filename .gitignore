@@ -362,3 +362,6 @@ AcFunDanmu/ws.json
 
 # Vendored third-party client bundles kept for protocol research only.
 AcFunDanmu/protos/*.js
+
+# QR login image: it carries a live login token
+qr.png
