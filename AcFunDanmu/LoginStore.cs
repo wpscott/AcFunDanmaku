@@ -1,0 +1,100 @@
+using AcFunDanmu.Models.Client;
+using System.Net;
+using System.Text.Json;
+
+namespace AcFunDanmu;
+
+/// <summary>
+/// Keeps the login cookies between runs so the QR code is only needed once.
+/// </summary>
+/// <remarks>
+/// The cookies are the durable credential: <c>id.app.acfun.cn/rest/app/token/get</c> exchanges them for an app
+/// token on every start, so a stale token is never stored or trusted. The file lives under the user's local
+/// application data, never in the working directory, and holds plain text; treat it as a password.
+/// </remarks>
+public static class LoginStore
+{
+    private static readonly JsonSerializerOptions Options = new() { WriteIndented = true };
+
+    /// <summary><c>%LOCALAPPDATA%\AcFunDanmaku\login.json</c> on Windows, the XDG data directory elsewhere.</summary>
+    public static string DefaultPath { get; } = Path.Combine(
+        Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),
+        "AcFunDanmaku", "login.json");
+
+    /// <summary>Reads the saved login, or null when there is none or it cannot be parsed.</summary>
+    public static StoredLogin? Load(string? path = null)
+    {
+        var file = path ?? DefaultPath;
+
+        try
+        {
+            if (!File.Exists(file)) return null;
+
+            var stored = JsonSerializer.Deserialize(File.ReadAllBytes(file), ClientModelsContext.Default.StoredLogin);
+            return stored?.Cookies.Count > 0 ? stored : null;
+        }
+        catch (Exception ex) when (ex is JsonException or IOException or UnauthorizedAccessException)
+        {
+            return null;
+        }
+    }
+
+    /// <summary>Writes the cookies and the account id, creating the directory when needed.</summary>
+    public static void Save(CookieContainer cookies, long userId, string? path = null)
+    {
+        ArgumentNullException.ThrowIfNull(cookies);
+
+        var file = path ?? DefaultPath;
+        Directory.CreateDirectory(Path.GetDirectoryName(file)!);
+
+        var stored = new StoredLogin
+        {
+            UserId = userId,
+            SavedAt = DateTimeOffset.UtcNow.ToUnixTimeMilliseconds(),
+            Cookies = cookies.GetAllCookies().Select(ToStored).ToList(),
+        };
+
+        File.WriteAllBytes(file, JsonSerializer.SerializeToUtf8Bytes(stored, ClientModelsContext.Default.StoredLogin));
+    }
+
+    /// <summary>Deletes the saved login. Missing files are not an error.</summary>
+    public static void Clear(string? path = null)
+    {
+        var file = path ?? DefaultPath;
+        if (File.Exists(file)) File.Delete(file);
+    }
+
+    /// <summary>Rebuilds a cookie container from a stored login.</summary>
+    public static CookieContainer ToContainer(StoredLogin stored)
+    {
+        ArgumentNullException.ThrowIfNull(stored);
+
+        var container = new CookieContainer();
+        foreach (var cookie in stored.Cookies) container.Add(ToCookie(cookie));
+        return container;
+    }
+
+    private static StoredCookie ToStored(Cookie cookie) => new()
+    {
+        Name = cookie.Name,
+        Value = cookie.Value,
+        Domain = cookie.Domain,
+        Path = cookie.Path,
+        Expires = cookie.Expires == DateTime.MinValue
+            ? 0
+            : new DateTimeOffset(cookie.Expires.ToUniversalTime()).ToUnixTimeMilliseconds(),
+        Secure = cookie.Secure,
+    };
+
+    private static Cookie ToCookie(StoredCookie stored)
+    {
+        var cookie = new Cookie(stored.Name, stored.Value, stored.Path, stored.Domain)
+        {
+            Secure = stored.Secure,
+        };
+
+        if (stored.Expires > 0) cookie.Expires = DateTimeOffset.FromUnixTimeMilliseconds(stored.Expires).UtcDateTime;
+
+        return cookie;
+    }
+}

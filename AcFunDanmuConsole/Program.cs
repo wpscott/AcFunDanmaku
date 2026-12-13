@@ -35,12 +35,15 @@ internal class Program
     private static Task Start(string[] args)
     {
         // Usage: AcFunDanmuConsole <userId> [im]     live danmaku, optionally with the private-message socket
-        //        AcFunDanmuConsole --qr             sign in by QR code, then open the private-message socket
+        //        AcFunDanmuConsole --qr [png] [uid] sign in (saved login first, QR fallback), then open PM
+        //        AcFunDanmuConsole --logout          delete the saved login
+        if (args.Length > 0 && args[0] == "--logout") { LoginStore.Clear(); Log.Information("Saved login cleared"); return Task.CompletedTask; }
+
         if (args.Length > 0 && args[0] == "--qr")
         {
             var imagePath = args.Length > 1 ? args[1] : "qr.png";
             var targets = args.Length > 2 && long.TryParse(args[2], out var target) ? new[] { target } : [];
-            return RunQrLoginAsync(imagePath, targets);
+            return RunPrivateMessageAsync(imagePath, targets);
         }
 
         if (args.Length == 0 || !long.TryParse(args[0], out var id)) return Task.CompletedTask;
@@ -87,34 +90,32 @@ internal class Program
     }
 
     /// <summary>
-    /// Opens the private-message socket alongside the live one, once the live client has authenticated.
+    /// Opens the private-message socket, reusing a saved login when it still works and showing a QR code otherwise.
     /// </summary>
     /// <remarks>
-    /// A mailbox belongs to a signed-in account. A visitor token registers, and the server returns an empty
-    /// session list. This method catches and logs any failure, so the danmaku stream runs regardless.
+    /// This checks the saved cookies by exchanging them for an app token; rejected cookies yield a visitor token,
+    /// which cannot own a mailbox. It writes the code to a PNG because a terminal cannot render it reliably.
     /// </remarks>
-    /// <summary>
-    /// Signs in by QR code and opens the private-message socket with the resulting account.
-    /// </summary>
-    /// <remarks>
-    /// This writes the code out as a PNG because a terminal cannot render it reliably, then blocks until a phone
-    /// scans and confirms, or the code expires.
-    /// </remarks>
-    private static async Task RunQrLoginAsync(string imagePath, long[] pullTargets)
+    private static async Task RunPrivateMessageAsync(string imagePath, long[] pullTargets)
     {
         using var loggerFactory = new LoggerFactory().AddSerilog();
         await using var client = new Client(loggerFactory.CreateLogger<Client>());
 
-        var identity = await client.LoginWithQrCodeAsync(challenge =>
+        var identity = await client.TryRestoreLoginAsync();
+
+        if (identity is null)
         {
-            File.WriteAllBytes(imagePath, challenge.ToPngBytes());
+            identity = await client.LoginWithQrCodeAsync(challenge =>
+            {
+                File.WriteAllBytes(imagePath, challenge.ToPngBytes());
 
-            var modules = QrCodeImage.ExtractModules(QrCodeImage.DecodePng(challenge.ToPngBytes()));
-            Console.WriteLine(QrCodeImage.ToConsoleText(modules, useAnsi: !Console.IsOutputRedirected));
+                var modules = QrCodeImage.ExtractModules(QrCodeImage.DecodePng(challenge.ToPngBytes()));
+                Console.WriteLine(QrCodeImage.ToConsoleText(modules, useAnsi: !Console.IsOutputRedirected));
 
-            Log.Information("Scan the code above, or {Path}, before {ExpiresAt:HH:mm:ss}",
-                Path.GetFullPath(imagePath), challenge.ExpiresAt);
-        });
+                Log.Information("Scan the code above, or {Path}, before {ExpiresAt:HH:mm:ss}",
+                    Path.GetFullPath(imagePath), challenge.ExpiresAt);
+            });
+        }
 
         if (identity == null)
         {

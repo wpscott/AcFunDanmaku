@@ -53,6 +53,43 @@ namespace AcFunDanmu
                 return null;
             }
 
+            var token = await FetchMidgroundTokenAsync(cancellationToken);
+            if (token is null || !ApplyToken(token)) return null;
+
+            LoginStore.Save(CookieContainer, token.UserId);
+            LogSignIn("QR code", token.UserId);
+
+            return CreatePrivateMessageIdentity();
+        }
+
+        /// <summary>
+        /// Signs in with the saved cookies instead of a QR code, refreshing the app token.
+        /// </summary>
+        /// <remarks>
+        /// Rejected cookies yield a visitor token, and a visitor cannot own a mailbox. A rejected or missing login
+        /// returns null so the caller can fall back to a QR code.
+        /// </remarks>
+        public async Task<LinkIdentity?> TryRestoreLoginAsync(CancellationToken cancellationToken = default)
+        {
+            var stored = LoginStore.Load();
+            if (stored is null) return null;
+
+            foreach (Cookie cookie in LoginStore.ToContainer(stored).GetAllCookies()) CookieContainer.Add(cookie);
+
+            var token = await FetchMidgroundTokenAsync(cancellationToken);
+            if (token is null || IsVisitor(token.UserId) || !ApplyToken(token))
+            {
+                Logger.LogInformation("Saved login is no longer valid, sign in again");
+                LoginStore.Clear();
+                return null;
+            }
+
+            LogSignIn("saved cookies", token.UserId);
+            return CreatePrivateMessageIdentity();
+        }
+
+        private async Task<MidgroundToken?> FetchMidgroundTokenAsync(CancellationToken cancellationToken)
+        {
             using var client = CreateHttpClient(LIVE_URI);
             using var form = new FormUrlEncodedContent(GetTokenForm);
             using var response = await client.PostAsync(GET_TOKEN_URI, form, cancellationToken);
@@ -68,30 +105,34 @@ namespace AcFunDanmu
                 await response.Content.ReadAsStreamAsync(cancellationToken),
                 ClientModelsContext.Default.MidgroundToken, cancellationToken);
 
-            if (token == null)
-            {
-                Logger.LogError("Unable to deserialize MidgroundToken");
-                return null;
-            }
+            if (token == null) Logger.LogError("Unable to deserialize MidgroundToken");
+            return token;
+        }
 
+        private bool ApplyToken(MidgroundToken token)
+        {
             var securityKey = DecodeSecurityKey(token.SecurityKey);
-            if (securityKey == null) return null;
+            if (securityKey == null) return false;
 
             _userId = token.UserId;
             _serviceToken = token.ServiceToken;
             _securityKey = securityKey;
             _isSignIn = true;
 
-            // Visitor uids are 16 digits starting 1000000. A visitor token cannot own a mailbox, so the
-            // session list comes back empty even though register succeeds.
-            if (_userId >= 1_000_000_000_000_000)
-                Logger.LogWarning("QR login returned a visitor identity (uid {UserId}): the cookies were not accepted, so the mailbox is empty", _userId);
-            else
-                Logger.LogInformation("Signed in by QR code as {UserId}", _userId);
-
-            return CreatePrivateMessageIdentity();
+            return true;
         }
 
+        /// <summary>Visitor uids are 16 digits starting 1000000; they cannot own a mailbox.</summary>
+        private static bool IsVisitor(long userId) => userId >= 1_000_000_000_000_000;
+
+        private void LogSignIn(string method, long userId)
+        {
+            if (IsVisitor(userId))
+                Logger.LogWarning("Signed in by {Method} with a visitor identity (uid {UserId}): the server did not accept the cookies, so the mailbox is empty",
+                    method, userId);
+            else
+                Logger.LogInformation("Signed in by {Method} as {UserId}", method, userId);
+        }
         public async Task<bool> InitializeWithLogin(string username, string password, string uid)
         {
             await Login(username, password);

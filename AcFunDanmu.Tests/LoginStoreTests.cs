@@ -1,0 +1,111 @@
+using AcFunDanmu;
+using System.Net;
+using Xunit;
+
+namespace AcFunDanmu.Tests;
+
+/// <summary>
+/// Covers the saved-login file: round trip, corruption, and the cookie rebuild.
+/// </summary>
+/// <remarks>
+/// A corrupt or missing file must return null rather than throw, because the caller's fallback is a QR code and
+/// an exception there would stop the login instead of prompting for a scan.
+/// </remarks>
+public sealed class LoginStoreTests
+{
+    // The sandbox denies writes outside the workspace, so fixtures live beside the test binary instead of %TEMP%.
+    private static string TempPath() =>
+        Path.Combine(AppContext.BaseDirectory, "login-store-tests", $"acfun-login-{Guid.NewGuid():N}.json");
+
+    [Fact]
+    public void RoundTripsTheCookies()
+    {
+        var path = TempPath();
+        try
+        {
+            var cookies = new CookieContainer();
+            cookies.Add(new Cookie("acPassToken", "token-value", "/", ".acfun.cn")
+            {
+                Expires = DateTime.UtcNow.AddDays(30),
+                Secure = true,
+            });
+            cookies.Add(new Cookie("acfun.midground.api_st", "st-value", "/", ".acfun.cn"));
+
+            LoginStore.Save(cookies, 74736158, path);
+            var loaded = LoginStore.Load(path);
+
+            Assert.NotNull(loaded);
+            Assert.Equal(74736158, loaded.UserId);
+            Assert.Equal(2, loaded.Cookies.Count);
+            Assert.True(loaded.SavedAt > 0);
+
+            var rebuilt = LoginStore.ToContainer(loaded);
+            var restored = rebuilt.GetAllCookies().Cast<Cookie>().ToList();
+
+            var passToken = Assert.Single(restored, c => c.Name == "acPassToken");
+            Assert.Equal("token-value", passToken.Value);
+            Assert.Equal(".acfun.cn", passToken.Domain);
+            Assert.True(passToken.Secure);
+            Assert.True(passToken.Expires > DateTime.UtcNow.AddDays(20));
+
+            var sessionCookie = Assert.Single(restored, c => c.Name == "acfun.midground.api_st");
+            Assert.Equal(DateTime.MinValue, sessionCookie.Expires); // written as 0, read back as a session cookie
+        }
+        finally
+        {
+            LoginStore.Clear(path);
+        }
+    }
+
+    [Fact]
+    public void MissingFileLoadsAsNull()
+    {
+        Assert.Null(LoginStore.Load(TempPath()));
+    }
+
+    [Fact]
+    public void CorruptFileLoadsAsNull()
+    {
+        var path = TempPath();
+        try
+        {
+            File.WriteAllText(path, "{ this is not json");
+            Assert.Null(LoginStore.Load(path));
+        }
+        finally
+        {
+            LoginStore.Clear(path);
+        }
+    }
+
+    [Fact]
+    public void EmptyCookieListLoadsAsNull()
+    {
+        var path = TempPath();
+        try
+        {
+            File.WriteAllText(path, """{"userId":1,"savedAt":1,"cookies":[]}""");
+            Assert.Null(LoginStore.Load(path));
+        }
+        finally
+        {
+            LoginStore.Clear(path);
+        }
+    }
+
+    [Fact]
+    public void ClearRemovesTheFile()
+    {
+        var path = TempPath();
+        var cookies = new CookieContainer();
+        cookies.Add(new Cookie("a", "b", "/", ".acfun.cn"));
+
+        LoginStore.Save(cookies, 1, path);
+        Assert.True(File.Exists(path));
+
+        LoginStore.Clear(path);
+        Assert.False(File.Exists(path));
+
+        LoginStore.Clear(path); // clearing twice is not an error
+    }
+}
