@@ -134,7 +134,7 @@ public sealed class ImClientTests
         transport.Enqueue(BuildRegisterResponse(transport));
         transport.Enqueue(BuildSessionList(transport, targetUid: 42, maxSeq: 7));
 
-        await using var client = NewClient(transport);
+        await using var client = NewClient(transport, backfill: true);
         await client.RunAsync(TestContext.Current.CancellationToken);
 
         var pull = transport.Sent
@@ -302,9 +302,58 @@ public sealed class ImClientTests
 
         return ClientUtils.EncodeFrame(header, downstream, SecurityKey);
     }
-    private static ImClient NewClient(FakeTransport transport) =>
+    [Fact]
+    public async Task DialsAgainAfterTheSocketDrops()
+    {
+        var transports = new List<FakeTransport>();
+
+        await using var client = NewClient(() =>
+        {
+            var transport = new FakeTransport();
+            transport.Enqueue(BuildRegisterResponse(transport));
+            transports.Add(transport);
+            return transport;
+        }, reconnect: true, maxReconnectAttempts: 1);
+
+        var states = new List<ImConnectionState>();
+        client.StatusChanged += (_, status) => states.Add(status.State);
+
+        await client.RunAsync(TestContext.Current.CancellationToken);
+
+        Assert.Equal(2, transports.Count);
+        Assert.Contains(ImConnectionState.Reconnecting, states);
+        Assert.Equal(2, states.Count(state => state == ImConnectionState.Connecting));
+    }
+    [Fact]
+    public async Task DoesNotRedialWhenTheServerRejectsTheToken()
+    {
+        var connections = 0;
+
+        await using var client = NewClient(() =>
+        {
+            var transport = new FakeTransport();
+            transport.Enqueue(BuildError(Command.REGISTER, (int)LinkErrorCode.InvalidToken));
+            connections++;
+            return transport;
+        }, reconnect: true, maxReconnectAttempts: 3);
+
+        await client.RunAsync(TestContext.Current.CancellationToken);
+
+        Assert.Equal(1, connections);
+    }
+    private static ImClient NewClient(FakeTransport transport, bool backfill = false) =>
+        NewClient(() => transport, backfill: backfill);
+
+    private static ImClient NewClient(Func<IDanmuTransport> factory, bool reconnect = false,
+        int maxReconnectAttempts = 1, bool backfill = false) =>
         new(LinkIdentity.ForPrivateMessages(311509, "opaque-service-token", SecurityKey, new CookieContainer()),
-            null, transport);
+            null, factory)
+        {
+            Reconnect = reconnect,
+            ReconnectDelay = TimeSpan.FromMilliseconds(1),
+            MaxReconnectAttempts = maxReconnectAttempts,
+            BackfillOnConnect = backfill,
+        };
 
     /// <summary>Basic.Register carrying the session key the rest of the session is encrypted with.</summary>
     private static byte[] BuildRegisterResponse(FakeTransport transport)

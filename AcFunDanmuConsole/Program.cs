@@ -49,7 +49,7 @@ internal class Program
             var targets = positional.Length > 1 && long.TryParse(positional[1], out var target) ? new[] { target } : [];
 
             // Grouped output is the default; --stream keeps the socket open and prints messages as they arrive.
-            return RunPrivateMessageAsync(imagePath, targets, args.Contains("--stream"));
+            return RunPrivateMessageAsync(imagePath, targets, args.Contains("--stream"), args.Contains("--backfill"));
         }
 
         if (args.Length == 0 || !long.TryParse(args[0], out var id)) return Task.CompletedTask;
@@ -102,7 +102,7 @@ internal class Program
     /// This checks the saved cookies by exchanging them for an app token; rejected cookies yield a visitor token,
     /// which cannot own a mailbox. It writes the code to a PNG because a terminal cannot render it reliably.
     /// </remarks>
-    private static async Task RunPrivateMessageAsync(string imagePath, long[] pullTargets, bool stream = false)
+    private static async Task RunPrivateMessageAsync(string imagePath, long[] pullTargets, bool stream = false, bool backfill = false)
     {
         using var loggerFactory = new LoggerFactory().AddSerilog();
         await using var client = new Client(loggerFactory.CreateLogger<Client>());
@@ -131,11 +131,23 @@ internal class Program
             return;
         }
 
-        await using var im = new ImClient(identity, loggerFactory.CreateLogger<ImClient>()) { PullOnConnect = pullTargets };
+        await using var im = new ImClient(identity, loggerFactory.CreateLogger<ImClient>())
+        {
+            PullOnConnect = pullTargets,
+            BackfillOnConnect = backfill,
+        };
+
+        if (!stream && backfill)
+        {
+            await RunGroupedAsync(im, identity.UserId).ConfigureAwait(false);
+            return;
+        }
 
         if (!stream)
         {
-            await RunGroupedAsync(im, identity.UserId).ConfigureAwait(false);
+            // This mode asks for no history: let the session list arrive, then exit.
+            _ = im.RunAsync();
+            await Task.Delay(TimeSpan.FromSeconds(5)).ConfigureAwait(false);
             return;
         }
 
@@ -169,7 +181,7 @@ internal class Program
 
     private static string Body(ImMessage message) => message.ContentType switch
     {
-        ImcMessageType.Text => CloudText.Parser.ParseFrom(message.Content).Text_,
+        ImcMessageType.Text => CloudText.Parser.ParseFrom(message.Content).Text_.ReplaceLineEndings(" "),
         null => $"unknown contentType {message.RawContentType}",
         _ => $"<{message.ContentType}, {message.Content.Length} bytes>",
     };

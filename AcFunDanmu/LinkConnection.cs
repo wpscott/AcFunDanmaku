@@ -47,6 +47,7 @@ internal sealed class LinkConnection : IAsyncDisposable
     private long _instanceId;
     private int _appId;
     private byte[]? _sessionKey;
+    private bool _disposed;
 
     public LinkConnection(IDanmuTransport transport, LinkIdentity identity, ILogger? logger = null)
     {
@@ -156,6 +157,9 @@ internal sealed class LinkConnection : IAsyncDisposable
 
     public async ValueTask DisposeAsync()
     {
+        if (_disposed) return;
+        _disposed = true;
+
         _cancellation.Cancel();
         await _transport.DisposeAsync().ConfigureAwait(false);
         _cancellation.Dispose();

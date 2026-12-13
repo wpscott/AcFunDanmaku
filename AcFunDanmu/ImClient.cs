@@ -39,6 +39,9 @@ public enum ImConnectionState
     /// <summary>The conversation list arrived, so monitoring is live.</summary>
     Ready,
 
+    /// <summary>The socket dropped and the client is dialling again.</summary>
+    Reconnecting,
+
     /// <summary>The server rejected the token, so the client must run a QR login again.</summary>
     LoginRequired,
 
@@ -75,8 +78,11 @@ public sealed class ImClient : IAsyncDisposable
     /// <summary>Messages requested per session when backfilling.</summary>
     private const int BackfillCount = 20;
 
-    private readonly LinkConnection _connection;
+    private LinkConnection _connection = null!;
+    private readonly Func<IDanmuTransport> _transportFactory;
+    private bool _fatal;
     private readonly ILogger<ImClient> _logger;
+    private readonly LinkIdentity _identity;
 
     private SyncCookie? _syncCookie;
     private bool _sessionListRetried;
@@ -87,15 +93,13 @@ public sealed class ImClient : IAsyncDisposable
     }
 
     /// <summary>Seam for tests: lets a host supply the transport instead of dialling klink.</summary>
-    internal ImClient(LinkIdentity identity, ILogger<ImClient>? logger, IDanmuTransport? transport)
+    internal ImClient(LinkIdentity identity, ILogger<ImClient>? logger, Func<IDanmuTransport>? transportFactory)
     {
         identity = identity ?? throw new ArgumentNullException(nameof(identity));
 
         _logger = logger ?? NullLogger<ImClient>.Instance;
-        _connection = new LinkConnection(
-            transport ?? new WebSocketTransport(identity.Cookies),
-            identity,
-            _logger);
+        _identity = identity;
+        _transportFactory = transportFactory ?? (() => new WebSocketTransport(identity.Cookies));
     }
 
     /// <summary>Raised for every message, whether it arrived as a push or was pulled.</summary>
@@ -137,53 +141,90 @@ public sealed class ImClient : IAsyncDisposable
     /// <summary>Raised when a message carries a <c>contentType</c> outside <see cref="ImcMessageType"/>.</summary>
     public event Action<ImClient, ImMessage>? UnknownContentType;
 
-    public long UserId => _connection.UserId;
+    public long UserId => _identity.UserId;
 
-    /// <summary>Whether to request history for the first few sessions once the session list arrives.</summary>
-    public bool BackfillOnConnect { get; init; } = true;
+    /// <summary>
+    /// Whether to request history for the first few conversations once the session list arrives.
+    /// </summary>
+    /// <remarks>Off by default; history pulls add traffic per conversation, so a caller opts in.</remarks>
+    public bool BackfillOnConnect { get; init; }
 
     /// <summary>Conversation ids to pull as soon as the socket registers, regardless of the session list.</summary>
     public long[] PullOnConnect { get; init; } = [];
+
+    /// <summary>Whether to dial again after the socket drops.</summary>
+    public bool Reconnect { get; init; } = true;
+
+    /// <summary>Delay before the first reconnect attempt; each later attempt doubles it.</summary>
+    public TimeSpan ReconnectDelay { get; init; } = TimeSpan.FromSeconds(2);
+
+    /// <summary>How many times to dial again before giving up.</summary>
+    public int MaxReconnectAttempts { get; init; } = 5;
 
     /// <summary>
     /// Connects, registers, and dispatches until the socket closes or <paramref name="cancellationToken"/> fires.
     /// </summary>
     public async Task RunAsync(CancellationToken cancellationToken = default)
     {
+        for (var attempt = 0; ; attempt++)
+        {
+            _connection = new LinkConnection(_transportFactory(), _identity, _logger);
+            _fatal = false;
+
+            var outcome = await RunSessionAsync(cancellationToken).ConfigureAwait(false);
+            await _connection.DisposeAsync().ConfigureAwait(false);
+
+            if (outcome == SessionOutcome.Fatal || _fatal || cancellationToken.IsCancellationRequested) return;
+            if (!Reconnect) return;
+
+            if (attempt >= MaxReconnectAttempts)
+            {
+                RaiseStatus(ImConnectionState.Failed, "reconnect attempts exhausted");
+                return;
+            }
+
+            var delay = TimeSpan.FromMilliseconds(ReconnectDelay.TotalMilliseconds * Math.Pow(2, attempt));
+            RaiseStatus(ImConnectionState.Reconnecting, $"attempt {attempt + 1} after {delay.TotalSeconds:0.#}s");
+            await Task.Delay(delay, cancellationToken).ConfigureAwait(false);
+        }
+    }
+
+    private async Task<SessionOutcome> RunSessionAsync(CancellationToken cancellationToken)
+    {
         RaiseStatus(ImConnectionState.Connecting);
 
         try
         {
             await _connection.OpenAsync().ConfigureAwait(false);
-    
+
             // The link services register directly; this protocol has no handshake command.
             if (_connection.RequiresHandshake)
                 throw new NotSupportedException("The private-message socket has no handshake command.");
-    
+
             await _connection.SendAsync(_connection.RegisterRequest()).ConfigureAwait(false);
-    
+
             var buffer = new byte[ClientUtils.FrameHeaderLength + 256 * 1024];
-    
+
             while (_connection.IsOpen && !cancellationToken.IsCancellationRequested)
             {
                 var read = await _connection.ReceiveAsync(buffer).ConfigureAwait(false);
-    
+
                 if (read == 0)
                 {
                     _logger.LogInformation("Private-message socket closed by the server");
                     break;
                 }
-    
+
                 byte[]? securityKey = _connection.SecurityKey;
                 var downstream = ClientUtils.Decode(DownstreamPayload.Parser, buffer.AsSpan(0, read),
                     securityKey, _connection.SessionKey, out _);
-    
+
                 if (downstream == null)
                 {
                     _logger.LogError("Dropped an undecodable IM frame ({Length} bytes)", read);
                     continue;
                 }
-    
+
                 try
                 {
                     await DispatchAsync(downstream).ConfigureAwait(false);
@@ -193,18 +234,27 @@ public sealed class ImClient : IAsyncDisposable
                     _logger.LogError(ex, "Dispatching {Command}", downstream.Command);
                 }
             }
+
+            RaiseStatus(ImConnectionState.Stopped);
+            return SessionOutcome.Disconnected;
         }
-        catch (Exception ex) when (ex is not OperationCanceledException)
-        {
-            RaiseStatus(ImConnectionState.Failed, ex.Message);
-            throw;
-        }
-        finally
+        catch (OperationCanceledException)
         {
             RaiseStatus(ImConnectionState.Stopped);
+            return SessionOutcome.Fatal;
+        }
+        catch (Exception ex)
+        {
+            RaiseStatus(ImConnectionState.Failed, ex.Message);
+            return SessionOutcome.Disconnected;
         }
     }
 
+    private enum SessionOutcome
+    {
+        Disconnected,
+        Fatal,
+    }
     /// <summary>Requests the service configuration. Harmless and cheap; the real client does it on connect.</summary>
     public Task SendClientConfigGetAsync() =>
         _connection.SendAsync(_connection.Encode(Command.CLIENT_CONFIG_GET,
@@ -241,7 +291,9 @@ public sealed class ImClient : IAsyncDisposable
             case Command.REGISTER:
                 if (downstream.ErrorCode != 0)
                 {
-                    RaiseStatus(Classify(downstream.ErrorCode), downstream.ErrorMsg, downstream.ErrorCode);
+                    var state = Classify(downstream.ErrorCode);
+                    RaiseStatus(state, downstream.ErrorMsg, downstream.ErrorCode);
+                    _fatal = state is ImConnectionState.LoginRequired or ImConnectionState.Disabled;
                     break;
                 }
 
@@ -372,5 +424,10 @@ public sealed class ImClient : IAsyncDisposable
         }
     }
 
-    public async ValueTask DisposeAsync() => await _connection.DisposeAsync().ConfigureAwait(false);
+    public async ValueTask DisposeAsync()
+    {
+        if (_connection is null) return;
+
+        await _connection.DisposeAsync().ConfigureAwait(false);
+    }
 }
