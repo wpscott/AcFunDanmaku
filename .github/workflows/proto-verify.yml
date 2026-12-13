@@ -3,6 +3,9 @@ name: proto-verify
 # Fails when AcFunDanmu/protos and AcFunDanmu/Models disagree, so the schema cannot drift unnoticed again.
 # The checked-in models are libprotoc 32.0 output; verify.ps1 asserts that exact version.
 
+permissions:
+  contents: read
+
 on:
   push:
     branches: [master]
@@ -23,7 +26,7 @@ jobs:
   verify:
     runs-on: windows-latest
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
 
       - name: Fetch protoc 32.0
         shell: pwsh

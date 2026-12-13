@@ -4,8 +4,10 @@ name: ci
 # suite (which carries the codec and allocation budgets), the proto regeneration check, and the publish size
 # gate. The commands live in tools/verify-all.ps1 so a local run and this job cannot drift apart.
 #
-# Gates G-B (live session) and G-D (IM parity against a real mailbox) need credentials this repository does
-# not have; they stay manual and are documented in MASTER-PLAN.md.
+# Gate G-B (live session) needs the network, so it runs by hand. Gate G-D runs offline through tools/har-replay.
+
+permissions:
+  contents: read
 
 on:
   push:
@@ -18,9 +20,9 @@ jobs:
     runs-on: windows-latest
     timeout-minutes: 30
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
 
-      - uses: actions/setup-dotnet@v4
+      - uses: actions/setup-dotnet@v6
         with:
           dotnet-version: '10.0.x'
 
