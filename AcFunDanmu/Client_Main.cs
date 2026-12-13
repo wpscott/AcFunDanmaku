@@ -30,6 +30,63 @@ namespace AcFunDanmu
         public event Start? OnStart;
         public event End? OnEnd;
 
+        /// <summary>
+        /// Signs in by having the AcFun phone app scan a QR code, and returns the identity for the
+        /// private-message socket.
+        /// </summary>
+        /// <remarks>
+        /// The scan returns session cookies. They land in the shared cookie container and
+        /// <c>token/get</c> exchanges them for the app token and security key the link services require. Pass
+        /// <paramref name="showQrCode"/> the challenge to display. Returns null when the code expires or the user
+        /// cancels the scan on the phone.
+        /// </remarks>
+        public async Task<LinkIdentity?> LoginWithQrCodeAsync(Action<QrCodeChallenge> showQrCode,
+            CancellationToken cancellationToken = default)
+        {
+            var login = new QrCodeLogin(CookieContainer, Logger);
+            var challenge = await login.StartAsync(cancellationToken);
+            showQrCode(challenge);
+
+            if (!await login.WaitForAcceptAsync(challenge, cancellationToken))
+            {
+                Logger.LogInformation("QR login did not complete");
+                return null;
+            }
+
+            using var client = CreateHttpClient(LIVE_URI);
+            using var form = new FormUrlEncodedContent(GetTokenForm);
+            using var response = await client.PostAsync(GET_TOKEN_URI, form, cancellationToken);
+
+            if (!response.IsSuccessStatusCode)
+            {
+                Logger.LogError("Get token error: {Content}",
+                    await response.Content.ReadAsStringAsync(cancellationToken));
+                return null;
+            }
+
+            var token = await JsonSerializer.DeserializeAsync(
+                await response.Content.ReadAsStreamAsync(cancellationToken),
+                ClientModelsContext.Default.MidgroundToken, cancellationToken);
+
+            if (token == null)
+            {
+                Logger.LogError("Unable to deserialize MidgroundToken");
+                return null;
+            }
+
+            var securityKey = DecodeSecurityKey(token.SecurityKey);
+            if (securityKey == null) return null;
+
+            _userId = token.UserId;
+            _serviceToken = token.ServiceToken;
+            _securityKey = securityKey;
+            _isSignIn = true;
+
+            Logger.LogInformation("Signed in by QR code as {UserId}", _userId);
+
+            return CreatePrivateMessageIdentity();
+        }
+
         public async Task<bool> InitializeWithLogin(string username, string password, string uid)
         {
             await Login(username, password);

@@ -7,6 +7,8 @@ namespace AcFunDanmu.Models.Client
     [JsonSerializable(typeof(SafetyId))]
     [JsonSerializable(typeof(MidgroundToken))]
     [JsonSerializable(typeof(VisitorToken))]
+    [JsonSerializable(typeof(QrCodeStart))]
+    [JsonSerializable(typeof(QrCodeStatus))]
     [JsonSerializable(typeof(Play))]
     [JsonSerializable(typeof(GiftList))]
     [JsonSerializable(typeof(WatchingList))]

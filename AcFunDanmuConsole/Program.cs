@@ -5,6 +5,7 @@ using Microsoft.Extensions.Logging;
 using Serilog;
 using System;
 using System.Collections.Generic;
+using System.IO;
 using System.Threading;
 using System.Threading.Tasks;
 using Timer = System.Timers.Timer;
@@ -31,7 +32,10 @@ internal class Program
 
     private static Task Start(string[] args)
     {
-        // Usage: AcFunDanmuConsole <userId> [im]. The optional second argument opens the private-message socket.
+        // Usage: AcFunDanmuConsole <userId> [im]     live danmaku, optionally with the private-message socket
+        //        AcFunDanmuConsole --qr             sign in by QR code, then open the private-message socket
+        if (args.Length > 0 && args[0] == "--qr") return RunQrLoginAsync(args.Length > 1 ? args[1] : "qr.png");
+
         if (args.Length == 0 || !long.TryParse(args[0], out var id)) return Task.CompletedTask;
 
         using EventWaitHandle ewh = new(false, EventResetMode.ManualReset);
@@ -82,6 +86,46 @@ internal class Program
     /// A mailbox belongs to a signed-in account. A visitor token registers, and the server returns an empty
     /// session list. This method catches and logs any failure, so the danmaku stream runs regardless.
     /// </remarks>
+    /// <summary>
+    /// Signs in by QR code and opens the private-message socket with the resulting account.
+    /// </summary>
+    /// <remarks>
+    /// This writes the code out as a PNG because a terminal cannot render it reliably, then blocks until a phone
+    /// scans and confirms, or the code expires.
+    /// </remarks>
+    private static async Task RunQrLoginAsync(string imagePath)
+    {
+        using var loggerFactory = new LoggerFactory().AddSerilog();
+        await using var client = new Client(loggerFactory.CreateLogger<Client>());
+
+        var identity = await client.LoginWithQrCodeAsync(challenge =>
+        {
+            File.WriteAllBytes(imagePath, challenge.ToPngBytes());
+            Log.Information("Scan {Path} with the AcFun app before {ExpiresAt:HH:mm:ss}",
+                Path.GetFullPath(imagePath), challenge.ExpiresAt);
+        });
+
+        if (identity == null)
+        {
+            Log.Warning("QR login did not complete");
+            return;
+        }
+
+        await using var im = new ImClient(identity, loggerFactory.CreateLogger<ImClient>());
+
+        im.MessageReceived += (_, message) =>
+            Log.Information("IM {ContentType} from {TargetId}: {Title}", message.ContentType, message.TargetId,
+                message.Title);
+
+        im.UnknownContentType += (_, message) =>
+            Log.Information("IM unknown contentType {RawContentType} from {TargetId}", message.RawContentType,
+                message.TargetId);
+
+        im.PushUnhandled += (_, push) => Log.Debug("IM unhandled push {Command}", push.Command);
+
+        await im.RunAsync();
+    }
+
     private static async Task RunPrivateMessageSocketAsync(Client client, ILogger<ImClient> logger)
     {
         for (var attempt = 0; attempt < 60; attempt++)
