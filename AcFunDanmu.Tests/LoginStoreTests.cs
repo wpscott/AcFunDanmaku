@@ -18,6 +18,24 @@ public sealed class LoginStoreTests
         Path.Combine(AppContext.BaseDirectory, "login-store-tests", $"acfun-login-{Guid.NewGuid():N}.json");
 
     [Fact]
+    public void DefaultPathHonoursTheOverride()
+    {
+        var original = Environment.GetEnvironmentVariable("ACFUN_LOGIN_PATH");
+        var custom = TempPath();
+        try
+        {
+            Environment.SetEnvironmentVariable("ACFUN_LOGIN_PATH", custom);
+            Assert.Equal(custom, LoginStore.DefaultPath);
+
+            Environment.SetEnvironmentVariable("ACFUN_LOGIN_PATH", null);
+            Assert.EndsWith(Path.Combine("AcFunDanmaku", "login.json"), LoginStore.DefaultPath);
+        }
+        finally
+        {
+            Environment.SetEnvironmentVariable("ACFUN_LOGIN_PATH", original);
+        }
+    }
+    [Fact]
     public void RoundTripsTheCookies()
     {
         var path = TempPath();

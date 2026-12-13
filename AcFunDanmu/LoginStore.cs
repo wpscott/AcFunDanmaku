@@ -16,10 +16,22 @@ public static class LoginStore
 {
     private static readonly JsonSerializerOptions Options = new() { WriteIndented = true };
 
-    /// <summary><c>%LOCALAPPDATA%\AcFunDanmaku\login.json</c> on Windows, the XDG data directory elsewhere.</summary>
-    public static string DefaultPath { get; } = Path.Combine(
-        Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),
-        "AcFunDanmaku", "login.json");
+    /// <summary>
+    /// <c>%LOCALAPPDATA%\AcFunDanmaku\login.json</c>, or the path in <c>ACFUN_LOGIN_PATH</c> when that is set.
+    /// </summary>
+    /// <remarks>The override keeps the file inside a workspace for tests and for hosts that confine writes elsewhere.</remarks>
+    public static string DefaultPath
+    {
+        get
+        {
+            var overridden = Environment.GetEnvironmentVariable("ACFUN_LOGIN_PATH");
+            if (!string.IsNullOrWhiteSpace(overridden)) return overridden;
+
+            return Path.Combine(
+                Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),
+                "AcFunDanmaku", "login.json");
+        }
+    }
 
     /// <summary>Reads the saved login, or null when there is none or it cannot be parsed.</summary>
     public static StoredLogin? Load(string? path = null)

@@ -101,6 +101,8 @@ internal class Program
         using var loggerFactory = new LoggerFactory().AddSerilog();
         await using var client = new Client(loggerFactory.CreateLogger<Client>());
 
+        Log.Information("Login file: {Path}", LoginStore.DefaultPath);
+
         var identity = await client.TryRestoreLoginAsync();
 
         if (identity is null)
