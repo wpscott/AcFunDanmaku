@@ -167,46 +167,56 @@ public static class QrCodeImage
     }
 
     /// <summary>
-    /// Renders a module grid as terminal text. Two characters per module keeps the code square in a terminal,
-    /// where a cell is about twice as tall as it is wide.
+    /// Renders a module grid as terminal text, two module rows per line.
     /// </summary>
+    /// <remarks>
+    /// Half-block glyphs pack two rows into one line, so a 45-module code is 49 columns by 25 lines instead of
+    /// 98 by 49. A terminal cell is about twice as tall as it is wide, so one character per module and two
+    /// modules per line keeps the code square.
+    /// </remarks>
     /// <param name="modules">The grid from <see cref="ExtractModules"/>.</param>
     /// <param name="useAnsi">
-    /// Colour the modules with background escapes so the code reads on a light or dark theme. Turn this off when
-    /// writing to a log, where the escapes are noise.
+    /// Paint a white background with black glyphs so the code reads on any theme. Skip this when writing to a
+    /// log, where the escapes are noise.
     /// </param>
     public static string ToConsoleText(bool[,] modules, bool useAnsi = true, int quietZone = 2)
     {
         ArgumentNullException.ThrowIfNull(modules);
 
         var size = modules.GetLength(0);
+        var columns = size + 2 * quietZone;
+        var rows = size + 2 * quietZone;
+
         var builder = new StringBuilder();
 
-        for (var i = 0; i < quietZone; i++) AppendRow(builder, null, size, useAnsi, quietZone);
+        for (var y = 0; y < rows; y += 2)
+        {
+            if (useAnsi) builder.Append("\u001b[47m\u001b[30m");
 
-        for (var row = 0; row < size; row++) AppendRow(builder, row, size, useAnsi, quietZone, modules);
+            for (var x = 0; x < columns; x++)
+            {
+                var top = IsDark(modules, x - quietZone, y - quietZone);
+                var bottom = IsDark(modules, x - quietZone, y + 1 - quietZone);
 
-        for (var i = 0; i < quietZone; i++) AppendRow(builder, null, size, useAnsi, quietZone);
+                builder.Append((top, bottom) switch
+                {
+                    (true, true) => '█',
+                    (true, false) => '▀',
+                    (false, true) => '▄',
+                    _ => ' ',
+                });
+            }
+
+            if (useAnsi) builder.Append("\u001b[0m");
+            builder.Append('\n');
+        }
 
         return builder.ToString();
     }
 
-    private static void AppendRow(StringBuilder builder, int? row, int size, bool useAnsi, int quietZone,
-        bool[,]? modules = null)
-    {
-        for (var column = -quietZone; column < size + quietZone; column++)
-        {
-            // The quiet zone is part of the code: scanners need the light border around it.
-            var dark = row.HasValue && column >= 0 && column < size && modules![row.Value, column];
-
-            if (useAnsi) builder.Append(dark ? "\u001b[40m  " : "\u001b[47m  ");
-            else builder.Append(dark ? "██" : "  ");
-        }
-
-        if (useAnsi) builder.Append("\u001b[0m");
-        builder.Append('\n');
-    }
-
+    private static bool IsDark(bool[,] modules, int column, int row) =>
+        row >= 0 && row < modules.GetLength(0) && column >= 0 && column < modules.GetLength(1) &&
+        modules[row, column];
     private static (int MinX, int MinY, int MaxX, int MaxY) DarkBounds(bool[,] image)
     {
         var height = image.GetLength(0);

@@ -49,7 +49,7 @@ public sealed class QrCodeImageTests
     }
 
     [Fact]
-    public void RendersOneLinePerModuleIncludingTheQuietZone()
+    public void RendersTwoModuleRowsPerLine()
     {
         var modules = new bool[2, 2];
         modules[0, 0] = true;
@@ -57,9 +57,24 @@ public sealed class QrCodeImageTests
         var text = QrCodeImage.ToConsoleText(modules, useAnsi: false, quietZone: 1);
         var lines = text.Split('\n', StringSplitOptions.RemoveEmptyEntries);
 
-        Assert.Equal(4, lines.Length); // 1 quiet + 2 modules + 1 quiet
-        Assert.Equal(8, lines[1].Length); // (2 modules + 2 quiet) * 2 characters
-        Assert.Contains("██", lines[1]);
+        Assert.Equal(2, lines.Length); // (2 modules + 2 quiet) / 2 rows per line
+        Assert.Equal(4, lines[0].Length); // 2 modules + 2 quiet, one character per module
+    }
+
+    [Theory]
+    [InlineData(true, true, '█')]
+    [InlineData(true, false, '▀')]
+    [InlineData(false, true, '▄')]
+    [InlineData(false, false, ' ')]
+    public void PacksTwoRowsIntoOneGlyph(bool top, bool bottom, char expected)
+    {
+        var modules = new bool[2, 1];
+        modules[0, 0] = top;
+        modules[1, 0] = bottom;
+
+        var text = QrCodeImage.ToConsoleText(modules, useAnsi: false, quietZone: 0);
+
+        Assert.Equal(expected, text[0]);
     }
 
     [Fact]
