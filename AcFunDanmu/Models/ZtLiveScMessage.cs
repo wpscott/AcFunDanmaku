@@ -28,7 +28,7 @@ namespace AcFunDanmu {
             "ZVNjTWVzc2FnZRITCgttZXNzYWdlVHlwZRgBIAEoCRJECg9jb21wcmVzc2lv",
             "blR5cGUYAiABKA4yKy5BY0Z1bkRhbm11Llp0TGl2ZVNjTWVzc2FnZS5Db21w",
             "cmVzc2lvblR5cGUSDwoHcGF5bG9hZBgDIAEoDBIOCgZsaXZlSWQYBCABKAkS",
-            "DgoGdGlja2V0GAUgASgJEhkKEXNlcnZlclRpbWVzdGFtcE1zGAYgASgDIjIK",
+            "DgoGdGlja2V0GAUgASgJEhkKEXNlcnZlclRpbWVzdGFtcE1zGAYgASgEIjIK",
             "D0NvbXByZXNzaW9uVHlwZRILCgdVTktOT1dOEAASCAoETk9ORRABEggKBEda",
             "SVAQAmIGcHJvdG8z"));
       descriptor = pbr::FileDescriptor.FromGeneratedCode(descriptorData,
@@ -153,10 +153,10 @@ namespace AcFunDanmu {
 
     /// <summary>Field number for the "serverTimestampMs" field.</summary>
     public const int ServerTimestampMsFieldNumber = 6;
-    private long serverTimestampMs_;
+    private ulong serverTimestampMs_;
     [global::System.Diagnostics.DebuggerNonUserCodeAttribute]
     [global::System.CodeDom.Compiler.GeneratedCode("protoc", null)]
-    public long ServerTimestampMs {
+    public ulong ServerTimestampMs {
       get { return serverTimestampMs_; }
       set {
         serverTimestampMs_ = value;
@@ -196,7 +196,7 @@ namespace AcFunDanmu {
       if (Payload.Length != 0) hash ^= Payload.GetHashCode();
       if (LiveId.Length != 0) hash ^= LiveId.GetHashCode();
       if (Ticket.Length != 0) hash ^= Ticket.GetHashCode();
-      if (ServerTimestampMs != 0L) hash ^= ServerTimestampMs.GetHashCode();
+      if (ServerTimestampMs != 0UL) hash ^= ServerTimestampMs.GetHashCode();
       if (_unknownFields != null) {
         hash ^= _unknownFields.GetHashCode();
       }
@@ -235,9 +235,9 @@ namespace AcFunDanmu {
         output.WriteRawTag(42);
         output.WriteString(Ticket);
       }
-      if (ServerTimestampMs != 0L) {
+      if (ServerTimestampMs != 0UL) {
         output.WriteRawTag(48);
-        output.WriteInt64(ServerTimestampMs);
+        output.WriteUInt64(ServerTimestampMs);
       }
       if (_unknownFields != null) {
         _unknownFields.WriteTo(output);
@@ -269,9 +269,9 @@ namespace AcFunDanmu {
         output.WriteRawTag(42);
         output.WriteString(Ticket);
       }
-      if (ServerTimestampMs != 0L) {
+      if (ServerTimestampMs != 0UL) {
         output.WriteRawTag(48);
-        output.WriteInt64(ServerTimestampMs);
+        output.WriteUInt64(ServerTimestampMs);
       }
       if (_unknownFields != null) {
         _unknownFields.WriteTo(ref output);
@@ -298,8 +298,8 @@ namespace AcFunDanmu {
       if (Ticket.Length != 0) {
         size += 1 + pb::CodedOutputStream.ComputeStringSize(Ticket);
       }
-      if (ServerTimestampMs != 0L) {
-        size += 1 + pb::CodedOutputStream.ComputeInt64Size(ServerTimestampMs);
+      if (ServerTimestampMs != 0UL) {
+        size += 1 + pb::CodedOutputStream.ComputeUInt64Size(ServerTimestampMs);
       }
       if (_unknownFields != null) {
         size += _unknownFields.CalculateSize();
@@ -328,7 +328,7 @@ namespace AcFunDanmu {
       if (other.Ticket.Length != 0) {
         Ticket = other.Ticket;
       }
-      if (other.ServerTimestampMs != 0L) {
+      if (other.ServerTimestampMs != 0UL) {
         ServerTimestampMs = other.ServerTimestampMs;
       }
       _unknownFields = pb::UnknownFieldSet.MergeFrom(_unknownFields, other._unknownFields);
@@ -371,7 +371,7 @@ namespace AcFunDanmu {
             break;
           }
           case 48: {
-            ServerTimestampMs = input.ReadInt64();
+            ServerTimestampMs = input.ReadUInt64();
             break;
           }
         }
@@ -414,7 +414,7 @@ namespace AcFunDanmu {
             break;
           }
           case 48: {
-            ServerTimestampMs = input.ReadInt64();
+            ServerTimestampMs = input.ReadUInt64();
             break;
           }
         }

@@ -103,11 +103,9 @@ namespace AcFunDanmu {
     /// <summary>Field number for the "soundConfigChangeType" field.</summary>
     public const int SoundConfigChangeTypeFieldNumber = 2;
     private global::AcFunDanmu.CommonStateSignalAuthorChatChangeSoundConfig.Types.SoundConfigChangeType soundConfigChangeType_ = global::AcFunDanmu.CommonStateSignalAuthorChatChangeSoundConfig.Types.SoundConfigChangeType.Unknown;
-    /**
-     * <summary>
-     *  authorChatVoiceType
-     * </summary>
-     */
+    /// <summary>
+    /// authorChatVoiceType
+    /// </summary>
     [global::System.Diagnostics.DebuggerNonUserCodeAttribute]
     [global::System.CodeDom.Compiler.GeneratedCode("protoc", null)]
     public global::AcFunDanmu.CommonStateSignalAuthorChatChangeSoundConfig.Types.SoundConfigChangeType SoundConfigChangeType {

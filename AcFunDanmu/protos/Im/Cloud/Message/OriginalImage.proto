@@ -1,0 +1,11 @@
+syntax = "proto3";
+
+package AcFunDanmu.Im.Cloud.Message;
+
+// Full-size original behind an Image thumbnail.
+message OriginalImage {
+	string uri = 1;
+	int32 width = 2;
+	int32 height = 3;
+	int64 contentLength = 4;
+}

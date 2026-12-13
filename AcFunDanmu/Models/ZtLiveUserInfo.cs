@@ -130,11 +130,9 @@ namespace AcFunDanmu {
     /// <summary>Field number for the "badge" field.</summary>
     public const int BadgeFieldNumber = 4;
     private string badge_ = "";
-    /**
-     * <summary>
-     *  bizCustomInfo
-     * </summary>
-     */
+    /// <summary>
+    /// bizCustomInfo
+    /// </summary>
     [global::System.Diagnostics.DebuggerNonUserCodeAttribute]
     [global::System.CodeDom.Compiler.GeneratedCode("protoc", null)]
     public string Badge {

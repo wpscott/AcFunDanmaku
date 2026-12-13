@@ -25,20 +25,20 @@ namespace AcFunDanmu {
       byte[] descriptorData = global::System.Convert.FromBase64String(
           string.Concat(
             "Ch5Db21tb25TdGF0ZVNpZ25hbENoYXRFbmQucHJvdG8SCkFjRnVuRGFubXUi",
-            "qgMKGENvbW1vblN0YXRlU2lnbmFsQ2hhdEVuZBIOCgZjaGF0SWQYASABKAkS",
+            "swMKGENvbW1vblN0YXRlU2lnbmFsQ2hhdEVuZBIOCgZjaGF0SWQYASABKAkS",
             "PQoHZW5kVHlwZRgCIAEoDjIsLkFjRnVuRGFubXUuQ29tbW9uU3RhdGVTaWdu",
-            "YWxDaGF0RW5kLkVuZFR5cGUSOgoBYxgDIAEoCzIvLkFjRnVuRGFubXUuQ29t",
-            "bW9uU3RhdGVTaWduYWxDaGF0RW5kLkJhbm5lZEluZm8aOAoKQmFubmVkSW5m",
-            "bxIJCgFhGAEgASgJEgkKAWIYAiABKAkSCQoBYxgDIAEoCRIJCgFkGAQgASgJ",
-            "IsgBCgdFbmRUeXBlEgsKB1VOS05PV04QABIUChBDQU5DRUxfQllfQVVUSE9S",
-            "EAESEQoNRU5EX0JZX0FVVEhPUhACEhAKDEVORF9CWV9HVUVTVBADEhAKDEdV",
-            "RVNUX1JFSkVDVBAEEhEKDUdVRVNUX1RJTUVPVVQQBRIbChdHVUVTVF9IRUFS",
-            "VEJFQVRfVElNRU9VVBAGEhwKGEFVVEhPUl9IRUFSVEJFQVRfVElNRU9VVBAH",
-            "EhUKEVBFRVJfTElWRV9TVE9QUEVEEAhiBnByb3RvMw=="));
+            "YWxDaGF0RW5kLkVuZFR5cGUSQwoKYmFubmVkSW5mbxgDIAEoCzIvLkFjRnVu",
+            "RGFubXUuQ29tbW9uU3RhdGVTaWduYWxDaGF0RW5kLkJhbm5lZEluZm8aOAoK",
+            "QmFubmVkSW5mbxIJCgFhGAEgASgJEgkKAWIYAiABKAkSCQoBYxgDIAEoCRIJ",
+            "CgFkGAQgASgJIsgBCgdFbmRUeXBlEgsKB1VOS05PV04QABIUChBDQU5DRUxf",
+            "QllfQVVUSE9SEAESEQoNRU5EX0JZX0FVVEhPUhACEhAKDEVORF9CWV9HVUVT",
+            "VBADEhAKDEdVRVNUX1JFSkVDVBAEEhEKDUdVRVNUX1RJTUVPVVQQBRIbChdH",
+            "VUVTVF9IRUFSVEJFQVRfVElNRU9VVBAGEhwKGEFVVEhPUl9IRUFSVEJFQVRf",
+            "VElNRU9VVBAHEhUKEVBFRVJfTElWRV9TVE9QUEVEEAhiBnByb3RvMw=="));
       descriptor = pbr::FileDescriptor.FromGeneratedCode(descriptorData,
           new pbr::FileDescriptor[] { },
           new pbr::GeneratedClrTypeInfo(null, null, new pbr::GeneratedClrTypeInfo[] {
-            new pbr::GeneratedClrTypeInfo(typeof(global::AcFunDanmu.CommonStateSignalChatEnd), global::AcFunDanmu.CommonStateSignalChatEnd.Parser, new[]{ "ChatId", "EndType", "C" }, null, new[]{ typeof(global::AcFunDanmu.CommonStateSignalChatEnd.Types.EndType) }, null, new pbr::GeneratedClrTypeInfo[] { new pbr::GeneratedClrTypeInfo(typeof(global::AcFunDanmu.CommonStateSignalChatEnd.Types.BannedInfo), global::AcFunDanmu.CommonStateSignalChatEnd.Types.BannedInfo.Parser, new[]{ "A", "B", "C", "D" }, null, null, null, null)})
+            new pbr::GeneratedClrTypeInfo(typeof(global::AcFunDanmu.CommonStateSignalChatEnd), global::AcFunDanmu.CommonStateSignalChatEnd.Parser, new[]{ "ChatId", "EndType", "BannedInfo" }, null, new[]{ typeof(global::AcFunDanmu.CommonStateSignalChatEnd.Types.EndType) }, null, new pbr::GeneratedClrTypeInfo[] { new pbr::GeneratedClrTypeInfo(typeof(global::AcFunDanmu.CommonStateSignalChatEnd.Types.BannedInfo), global::AcFunDanmu.CommonStateSignalChatEnd.Types.BannedInfo.Parser, new[]{ "A", "B", "C", "D" }, null, null, null, null)})
           }));
     }
     #endregion
@@ -82,7 +82,7 @@ namespace AcFunDanmu {
     public CommonStateSignalChatEnd(CommonStateSignalChatEnd other) : this() {
       chatId_ = other.chatId_;
       endType_ = other.endType_;
-      c_ = other.c_ != null ? other.c_.Clone() : null;
+      bannedInfo_ = other.bannedInfo_ != null ? other.bannedInfo_.Clone() : null;
       _unknownFields = pb::UnknownFieldSet.Clone(other._unknownFields);
     }
 
@@ -116,15 +116,18 @@ namespace AcFunDanmu {
       }
     }
 
-    /// <summary>Field number for the "c" field.</summary>
-    public const int CFieldNumber = 3;
-    private global::AcFunDanmu.CommonStateSignalChatEnd.Types.BannedInfo c_;
+    /// <summary>Field number for the "bannedInfo" field.</summary>
+    public const int BannedInfoFieldNumber = 3;
+    private global::AcFunDanmu.CommonStateSignalChatEnd.Types.BannedInfo bannedInfo_;
+    /// <summary>
+    /// ZtLiveScStatusChanged.BannedInfo, as the native client declares it.
+    /// </summary>
     [global::System.Diagnostics.DebuggerNonUserCodeAttribute]
     [global::System.CodeDom.Compiler.GeneratedCode("protoc", null)]
-    public global::AcFunDanmu.CommonStateSignalChatEnd.Types.BannedInfo C {
-      get { return c_; }
+    public global::AcFunDanmu.CommonStateSignalChatEnd.Types.BannedInfo BannedInfo {
+      get { return bannedInfo_; }
       set {
-        c_ = value;
+        bannedInfo_ = value;
       }
     }
 
@@ -145,7 +148,7 @@ namespace AcFunDanmu {
       }
       if (ChatId != other.ChatId) return false;
       if (EndType != other.EndType) return false;
-      if (!object.Equals(C, other.C)) return false;
+      if (!object.Equals(BannedInfo, other.BannedInfo)) return false;
       return Equals(_unknownFields, other._unknownFields);
     }
 
@@ -155,7 +158,7 @@ namespace AcFunDanmu {
       int hash = 1;
       if (ChatId.Length != 0) hash ^= ChatId.GetHashCode();
       if (EndType != global::AcFunDanmu.CommonStateSignalChatEnd.Types.EndType.Unknown) hash ^= EndType.GetHashCode();
-      if (c_ != null) hash ^= C.GetHashCode();
+      if (bannedInfo_ != null) hash ^= BannedInfo.GetHashCode();
       if (_unknownFields != null) {
         hash ^= _unknownFields.GetHashCode();
       }
@@ -182,9 +185,9 @@ namespace AcFunDanmu {
         output.WriteRawTag(16);
         output.WriteEnum((int) EndType);
       }
-      if (c_ != null) {
+      if (bannedInfo_ != null) {
         output.WriteRawTag(26);
-        output.WriteMessage(C);
+        output.WriteMessage(BannedInfo);
       }
       if (_unknownFields != null) {
         _unknownFields.WriteTo(output);
@@ -204,9 +207,9 @@ namespace AcFunDanmu {
         output.WriteRawTag(16);
         output.WriteEnum((int) EndType);
       }
-      if (c_ != null) {
+      if (bannedInfo_ != null) {
         output.WriteRawTag(26);
-        output.WriteMessage(C);
+        output.WriteMessage(BannedInfo);
       }
       if (_unknownFields != null) {
         _unknownFields.WriteTo(ref output);
@@ -224,8 +227,8 @@ namespace AcFunDanmu {
       if (EndType != global::AcFunDanmu.CommonStateSignalChatEnd.Types.EndType.Unknown) {
         size += 1 + pb::CodedOutputStream.ComputeEnumSize((int) EndType);
       }
-      if (c_ != null) {
-        size += 1 + pb::CodedOutputStream.ComputeMessageSize(C);
+      if (bannedInfo_ != null) {
+        size += 1 + pb::CodedOutputStream.ComputeMessageSize(BannedInfo);
       }
       if (_unknownFields != null) {
         size += _unknownFields.CalculateSize();
@@ -245,11 +248,11 @@ namespace AcFunDanmu {
       if (other.EndType != global::AcFunDanmu.CommonStateSignalChatEnd.Types.EndType.Unknown) {
         EndType = other.EndType;
       }
-      if (other.c_ != null) {
-        if (c_ == null) {
-          C = new global::AcFunDanmu.CommonStateSignalChatEnd.Types.BannedInfo();
+      if (other.bannedInfo_ != null) {
+        if (bannedInfo_ == null) {
+          BannedInfo = new global::AcFunDanmu.CommonStateSignalChatEnd.Types.BannedInfo();
         }
-        C.MergeFrom(other.C);
+        BannedInfo.MergeFrom(other.BannedInfo);
       }
       _unknownFields = pb::UnknownFieldSet.MergeFrom(_unknownFields, other._unknownFields);
     }
@@ -279,10 +282,10 @@ namespace AcFunDanmu {
             break;
           }
           case 26: {
-            if (c_ == null) {
-              C = new global::AcFunDanmu.CommonStateSignalChatEnd.Types.BannedInfo();
+            if (bannedInfo_ == null) {
+              BannedInfo = new global::AcFunDanmu.CommonStateSignalChatEnd.Types.BannedInfo();
             }
-            input.ReadMessage(C);
+            input.ReadMessage(BannedInfo);
             break;
           }
         }
@@ -313,10 +316,10 @@ namespace AcFunDanmu {
             break;
           }
           case 26: {
-            if (c_ == null) {
-              C = new global::AcFunDanmu.CommonStateSignalChatEnd.Types.BannedInfo();
+            if (bannedInfo_ == null) {
+              BannedInfo = new global::AcFunDanmu.CommonStateSignalChatEnd.Types.BannedInfo();
             }
-            input.ReadMessage(C);
+            input.ReadMessage(BannedInfo);
             break;
           }
         }

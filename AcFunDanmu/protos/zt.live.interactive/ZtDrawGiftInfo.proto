@@ -12,7 +12,8 @@ message ZtDrawGiftInfo {
 		int64 marginTop = 2;
 		double scaleRatio = 3;
 		bool handup = 4;
-		int64 pointWidth = 5;
-		int64 pointHeight = 6;
+		// Pixel dimensions.
+		uint64 pointWidth = 5;
+		uint64 pointHeight = 6;
 	}
 }

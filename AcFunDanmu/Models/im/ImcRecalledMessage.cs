@@ -26,14 +26,15 @@ namespace AcFunDanmu.Im.Cloud.Message {
           string.Concat(
             "ChhJbWNSZWNhbGxlZE1lc3NhZ2UucHJvdG8SG0FjRnVuRGFubXUuSW0uQ2xv",
             "dWQuTWVzc2FnZRoWSW1jTm90aWNlTWVzc2FnZS5wcm90bxoNTWVzc2FnZS5w",
-            "cm90byKJAQoSSW1jUmVjYWxsZWRNZXNzYWdlEjEKCW9yaWdpbk1zZxgBIAEo",
-            "CzIeLkFjRnVuRGFubXUuSW0uTWVzc2FnZS5NZXNzYWdlEkAKCW5vdGljZU1z",
-            "ZxgCIAEoCzItLkFjRnVuRGFubXUuSW0uQ2xvdWQuTWVzc2FnZS5JbWNOb3Rp",
-            "Y2VNZXNzYWdlYgZwcm90bzM="));
+            "cm90bxoKVXNlci5wcm90byK2AQoSSW1jUmVjYWxsZWRNZXNzYWdlEjEKCW9y",
+            "aWdpbk1zZxgBIAEoCzIeLkFjRnVuRGFubXUuSW0uTWVzc2FnZS5NZXNzYWdl",
+            "EkAKCW5vdGljZU1zZxgCIAEoCzItLkFjRnVuRGFubXUuSW0uQ2xvdWQuTWVz",
+            "c2FnZS5JbWNOb3RpY2VNZXNzYWdlEisKCG9wZXJhdG9yGAMgASgLMhkuQWNG",
+            "dW5EYW5tdS5JbS5CYXNpYy5Vc2VyYgZwcm90bzM="));
       descriptor = pbr::FileDescriptor.FromGeneratedCode(descriptorData,
-          new pbr::FileDescriptor[] { global::AcFunDanmu.Im.Cloud.Message.ImcNoticeMessageReflection.Descriptor, global::AcFunDanmu.Im.Message.MessageReflection.Descriptor, },
+          new pbr::FileDescriptor[] { global::AcFunDanmu.Im.Cloud.Message.ImcNoticeMessageReflection.Descriptor, global::AcFunDanmu.Im.Message.MessageReflection.Descriptor, global::AcFunDanmu.Im.Basic.UserReflection.Descriptor, },
           new pbr::GeneratedClrTypeInfo(null, null, new pbr::GeneratedClrTypeInfo[] {
-            new pbr::GeneratedClrTypeInfo(typeof(global::AcFunDanmu.Im.Cloud.Message.ImcRecalledMessage), global::AcFunDanmu.Im.Cloud.Message.ImcRecalledMessage.Parser, new[]{ "OriginMsg", "NoticeMsg" }, null, null, null, null)
+            new pbr::GeneratedClrTypeInfo(typeof(global::AcFunDanmu.Im.Cloud.Message.ImcRecalledMessage), global::AcFunDanmu.Im.Cloud.Message.ImcRecalledMessage.Parser, new[]{ "OriginMsg", "NoticeMsg", "Operator" }, null, null, null, null)
           }));
     }
     #endregion
@@ -77,6 +78,7 @@ namespace AcFunDanmu.Im.Cloud.Message {
     public ImcRecalledMessage(ImcRecalledMessage other) : this() {
       originMsg_ = other.originMsg_ != null ? other.originMsg_.Clone() : null;
       noticeMsg_ = other.noticeMsg_ != null ? other.noticeMsg_.Clone() : null;
+      operator_ = other.operator_ != null ? other.operator_.Clone() : null;
       _unknownFields = pb::UnknownFieldSet.Clone(other._unknownFields);
     }
 
@@ -110,6 +112,18 @@ namespace AcFunDanmu.Im.Cloud.Message {
       }
     }
 
+    /// <summary>Field number for the "operator" field.</summary>
+    public const int OperatorFieldNumber = 3;
+    private global::AcFunDanmu.Im.Basic.User operator_;
+    [global::System.Diagnostics.DebuggerNonUserCodeAttribute]
+    [global::System.CodeDom.Compiler.GeneratedCode("protoc", null)]
+    public global::AcFunDanmu.Im.Basic.User Operator {
+      get { return operator_; }
+      set {
+        operator_ = value;
+      }
+    }
+
     [global::System.Diagnostics.DebuggerNonUserCodeAttribute]
     [global::System.CodeDom.Compiler.GeneratedCode("protoc", null)]
     public override bool Equals(object other) {
@@ -127,6 +141,7 @@ namespace AcFunDanmu.Im.Cloud.Message {
       }
       if (!object.Equals(OriginMsg, other.OriginMsg)) return false;
       if (!object.Equals(NoticeMsg, other.NoticeMsg)) return false;
+      if (!object.Equals(Operator, other.Operator)) return false;
       return Equals(_unknownFields, other._unknownFields);
     }
 
@@ -136,6 +151,7 @@ namespace AcFunDanmu.Im.Cloud.Message {
       int hash = 1;
       if (originMsg_ != null) hash ^= OriginMsg.GetHashCode();
       if (noticeMsg_ != null) hash ^= NoticeMsg.GetHashCode();
+      if (operator_ != null) hash ^= Operator.GetHashCode();
       if (_unknownFields != null) {
         hash ^= _unknownFields.GetHashCode();
       }
@@ -162,6 +178,10 @@ namespace AcFunDanmu.Im.Cloud.Message {
         output.WriteRawTag(18);
         output.WriteMessage(NoticeMsg);
       }
+      if (operator_ != null) {
+        output.WriteRawTag(26);
+        output.WriteMessage(Operator);
+      }
       if (_unknownFields != null) {
         _unknownFields.WriteTo(output);
       }
@@ -180,6 +200,10 @@ namespace AcFunDanmu.Im.Cloud.Message {
         output.WriteRawTag(18);
         output.WriteMessage(NoticeMsg);
       }
+      if (operator_ != null) {
+        output.WriteRawTag(26);
+        output.WriteMessage(Operator);
+      }
       if (_unknownFields != null) {
         _unknownFields.WriteTo(ref output);
       }
@@ -195,6 +219,9 @@ namespace AcFunDanmu.Im.Cloud.Message {
       }
       if (noticeMsg_ != null) {
         size += 1 + pb::CodedOutputStream.ComputeMessageSize(NoticeMsg);
+      }
+      if (operator_ != null) {
+        size += 1 + pb::CodedOutputStream.ComputeMessageSize(Operator);
       }
       if (_unknownFields != null) {
         size += _unknownFields.CalculateSize();
@@ -219,6 +246,12 @@ namespace AcFunDanmu.Im.Cloud.Message {
           NoticeMsg = new global::AcFunDanmu.Im.Cloud.Message.ImcNoticeMessage();
         }
         NoticeMsg.MergeFrom(other.NoticeMsg);
+      }
+      if (other.operator_ != null) {
+        if (operator_ == null) {
+          Operator = new global::AcFunDanmu.Im.Basic.User();
+        }
+        Operator.MergeFrom(other.Operator);
       }
       _unknownFields = pb::UnknownFieldSet.MergeFrom(_unknownFields, other._unknownFields);
     }
@@ -253,6 +286,13 @@ namespace AcFunDanmu.Im.Cloud.Message {
             input.ReadMessage(NoticeMsg);
             break;
           }
+          case 26: {
+            if (operator_ == null) {
+              Operator = new global::AcFunDanmu.Im.Basic.User();
+            }
+            input.ReadMessage(Operator);
+            break;
+          }
         }
       }
     #endif
@@ -284,6 +324,13 @@ namespace AcFunDanmu.Im.Cloud.Message {
               NoticeMsg = new global::AcFunDanmu.Im.Cloud.Message.ImcNoticeMessage();
             }
             input.ReadMessage(NoticeMsg);
+            break;
+          }
+          case 26: {
+            if (operator_ == null) {
+              Operator = new global::AcFunDanmu.Im.Basic.User();
+            }
+            input.ReadMessage(Operator);
             break;
           }
         }

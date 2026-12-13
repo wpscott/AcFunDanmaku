@@ -25,8 +25,8 @@ namespace AcFunDanmu.Im.Basic {
       byte[] descriptorData = global::System.Convert.FromBase64String(
           string.Concat(
             "ChZSZWdpc3RlclJlc3BvbnNlLnByb3RvEhNBY0Z1bkRhbm11LkltLkJhc2lj",
-            "GhhBY2Nlc3NQb2ludHNDb25maWcucHJvdG8aD1Nka09wdGlvbi5wcm90byLv",
-            "AwoQUmVnaXN0ZXJSZXNwb25zZRJDChJhY2Nlc3NQb2ludHNDb25maWcYASAB",
+            "GhhBY2Nlc3NQb2ludHNDb25maWcucHJvdG8aD1Nka09wdGlvbi5wcm90byKm",
+            "BAoQUmVnaXN0ZXJSZXNwb25zZRJDChJhY2Nlc3NQb2ludHNDb25maWcYASAB",
             "KAsyJy5BY0Z1bkRhbm11LkltLkJhc2ljLkFjY2Vzc1BvaW50c0NvbmZpZxIP",
             "CgdzZXNzS2V5GAIgASgMEhIKCmluc3RhbmNlSWQYAyABKAMSMQoJc2RrT3B0",
             "aW9uGAQgASgLMh4uQWNGdW5EYW5tdS5JbS5CYXNpYy5TZGtPcHRpb24SRwoW",
@@ -35,13 +35,14 @@ namespace AcFunDanmu.Im.Basic {
             "Z1F1aWMYBiABKAsyJy5BY0Z1bkRhbm11LkltLkJhc2ljLkFjY2Vzc1BvaW50",
             "c0NvbmZpZxJLChphY2Nlc3NQb2ludHNDb25maWdRdWljSXB2NhgHIAEoCzIn",
             "LkFjRnVuRGFubXUuSW0uQmFzaWMuQWNjZXNzUG9pbnRzQ29uZmlnEhgKEGNs",
-            "ZWFuQWNjZXNzUG9pbnQYCCABKAgSRQoUYWNjZXNzUG9pbnRzQ29uZmlnV3MY",
-            "CSABKAsyJy5BY0Z1bkRhbm11LkltLkJhc2ljLkFjY2Vzc1BvaW50c0NvbmZp",
-            "Z2IGcHJvdG8z"));
+            "ZWFuQWNjZXNzUG9pbnQYCCABKAgSGgoSZmxvd0Nvc3RTYW1wbGVSYXRlGAkg",
+            "ASgCEhkKEWNvbW1hbmRTYW1wbGVSYXRlGAogASgCEkUKFGFjY2Vzc1BvaW50",
+            "c0NvbmZpZ1dzGAsgASgLMicuQWNGdW5EYW5tdS5JbS5CYXNpYy5BY2Nlc3NQ",
+            "b2ludHNDb25maWdiBnByb3RvMw=="));
       descriptor = pbr::FileDescriptor.FromGeneratedCode(descriptorData,
           new pbr::FileDescriptor[] { global::AcFunDanmu.Im.Basic.AccessPointsConfigReflection.Descriptor, global::AcFunDanmu.Im.Basic.SdkOptionReflection.Descriptor, },
           new pbr::GeneratedClrTypeInfo(null, null, new pbr::GeneratedClrTypeInfo[] {
-            new pbr::GeneratedClrTypeInfo(typeof(global::AcFunDanmu.Im.Basic.RegisterResponse), global::AcFunDanmu.Im.Basic.RegisterResponse.Parser, new[]{ "AccessPointsConfig", "SessKey", "InstanceId", "SdkOption", "AccessPointsConfigIpv6", "AccessPointsConfigQuic", "AccessPointsConfigQuicIpv6", "CleanAccessPoint", "AccessPointsConfigWs" }, null, null, null, null)
+            new pbr::GeneratedClrTypeInfo(typeof(global::AcFunDanmu.Im.Basic.RegisterResponse), global::AcFunDanmu.Im.Basic.RegisterResponse.Parser, new[]{ "AccessPointsConfig", "SessKey", "InstanceId", "SdkOption", "AccessPointsConfigIpv6", "AccessPointsConfigQuic", "AccessPointsConfigQuicIpv6", "CleanAccessPoint", "FlowCostSampleRate", "CommandSampleRate", "AccessPointsConfigWs" }, null, null, null, null)
           }));
     }
     #endregion
@@ -91,6 +92,8 @@ namespace AcFunDanmu.Im.Basic {
       accessPointsConfigQuic_ = other.accessPointsConfigQuic_ != null ? other.accessPointsConfigQuic_.Clone() : null;
       accessPointsConfigQuicIpv6_ = other.accessPointsConfigQuicIpv6_ != null ? other.accessPointsConfigQuicIpv6_.Clone() : null;
       cleanAccessPoint_ = other.cleanAccessPoint_;
+      flowCostSampleRate_ = other.flowCostSampleRate_;
+      commandSampleRate_ = other.commandSampleRate_;
       accessPointsConfigWs_ = other.accessPointsConfigWs_ != null ? other.accessPointsConfigWs_.Clone() : null;
       _unknownFields = pb::UnknownFieldSet.Clone(other._unknownFields);
     }
@@ -197,8 +200,35 @@ namespace AcFunDanmu.Im.Basic {
       }
     }
 
+    /// <summary>Field number for the "flowCostSampleRate" field.</summary>
+    public const int FlowCostSampleRateFieldNumber = 9;
+    private float flowCostSampleRate_;
+    /// <summary>
+    /// Field 9 and 10 are sample rates; the WebSocket endpoint list is field 11.
+    /// </summary>
+    [global::System.Diagnostics.DebuggerNonUserCodeAttribute]
+    [global::System.CodeDom.Compiler.GeneratedCode("protoc", null)]
+    public float FlowCostSampleRate {
+      get { return flowCostSampleRate_; }
+      set {
+        flowCostSampleRate_ = value;
+      }
+    }
+
+    /// <summary>Field number for the "commandSampleRate" field.</summary>
+    public const int CommandSampleRateFieldNumber = 10;
+    private float commandSampleRate_;
+    [global::System.Diagnostics.DebuggerNonUserCodeAttribute]
+    [global::System.CodeDom.Compiler.GeneratedCode("protoc", null)]
+    public float CommandSampleRate {
+      get { return commandSampleRate_; }
+      set {
+        commandSampleRate_ = value;
+      }
+    }
+
     /// <summary>Field number for the "accessPointsConfigWs" field.</summary>
-    public const int AccessPointsConfigWsFieldNumber = 9;
+    public const int AccessPointsConfigWsFieldNumber = 11;
     private global::AcFunDanmu.Im.Basic.AccessPointsConfig accessPointsConfigWs_;
     [global::System.Diagnostics.DebuggerNonUserCodeAttribute]
     [global::System.CodeDom.Compiler.GeneratedCode("protoc", null)]
@@ -232,6 +262,8 @@ namespace AcFunDanmu.Im.Basic {
       if (!object.Equals(AccessPointsConfigQuic, other.AccessPointsConfigQuic)) return false;
       if (!object.Equals(AccessPointsConfigQuicIpv6, other.AccessPointsConfigQuicIpv6)) return false;
       if (CleanAccessPoint != other.CleanAccessPoint) return false;
+      if (!pbc::ProtobufEqualityComparers.BitwiseSingleEqualityComparer.Equals(FlowCostSampleRate, other.FlowCostSampleRate)) return false;
+      if (!pbc::ProtobufEqualityComparers.BitwiseSingleEqualityComparer.Equals(CommandSampleRate, other.CommandSampleRate)) return false;
       if (!object.Equals(AccessPointsConfigWs, other.AccessPointsConfigWs)) return false;
       return Equals(_unknownFields, other._unknownFields);
     }
@@ -248,6 +280,8 @@ namespace AcFunDanmu.Im.Basic {
       if (accessPointsConfigQuic_ != null) hash ^= AccessPointsConfigQuic.GetHashCode();
       if (accessPointsConfigQuicIpv6_ != null) hash ^= AccessPointsConfigQuicIpv6.GetHashCode();
       if (CleanAccessPoint != false) hash ^= CleanAccessPoint.GetHashCode();
+      if (FlowCostSampleRate != 0F) hash ^= pbc::ProtobufEqualityComparers.BitwiseSingleEqualityComparer.GetHashCode(FlowCostSampleRate);
+      if (CommandSampleRate != 0F) hash ^= pbc::ProtobufEqualityComparers.BitwiseSingleEqualityComparer.GetHashCode(CommandSampleRate);
       if (accessPointsConfigWs_ != null) hash ^= AccessPointsConfigWs.GetHashCode();
       if (_unknownFields != null) {
         hash ^= _unknownFields.GetHashCode();
@@ -299,8 +333,16 @@ namespace AcFunDanmu.Im.Basic {
         output.WriteRawTag(64);
         output.WriteBool(CleanAccessPoint);
       }
+      if (FlowCostSampleRate != 0F) {
+        output.WriteRawTag(77);
+        output.WriteFloat(FlowCostSampleRate);
+      }
+      if (CommandSampleRate != 0F) {
+        output.WriteRawTag(85);
+        output.WriteFloat(CommandSampleRate);
+      }
       if (accessPointsConfigWs_ != null) {
-        output.WriteRawTag(74);
+        output.WriteRawTag(90);
         output.WriteMessage(AccessPointsConfigWs);
       }
       if (_unknownFields != null) {
@@ -345,8 +387,16 @@ namespace AcFunDanmu.Im.Basic {
         output.WriteRawTag(64);
         output.WriteBool(CleanAccessPoint);
       }
+      if (FlowCostSampleRate != 0F) {
+        output.WriteRawTag(77);
+        output.WriteFloat(FlowCostSampleRate);
+      }
+      if (CommandSampleRate != 0F) {
+        output.WriteRawTag(85);
+        output.WriteFloat(CommandSampleRate);
+      }
       if (accessPointsConfigWs_ != null) {
-        output.WriteRawTag(74);
+        output.WriteRawTag(90);
         output.WriteMessage(AccessPointsConfigWs);
       }
       if (_unknownFields != null) {
@@ -382,6 +432,12 @@ namespace AcFunDanmu.Im.Basic {
       }
       if (CleanAccessPoint != false) {
         size += 1 + 1;
+      }
+      if (FlowCostSampleRate != 0F) {
+        size += 1 + 4;
+      }
+      if (CommandSampleRate != 0F) {
+        size += 1 + 4;
       }
       if (accessPointsConfigWs_ != null) {
         size += 1 + pb::CodedOutputStream.ComputeMessageSize(AccessPointsConfigWs);
@@ -436,6 +492,12 @@ namespace AcFunDanmu.Im.Basic {
       }
       if (other.CleanAccessPoint != false) {
         CleanAccessPoint = other.CleanAccessPoint;
+      }
+      if (other.FlowCostSampleRate != 0F) {
+        FlowCostSampleRate = other.FlowCostSampleRate;
+      }
+      if (other.CommandSampleRate != 0F) {
+        CommandSampleRate = other.CommandSampleRate;
       }
       if (other.accessPointsConfigWs_ != null) {
         if (accessPointsConfigWs_ == null) {
@@ -509,7 +571,15 @@ namespace AcFunDanmu.Im.Basic {
             CleanAccessPoint = input.ReadBool();
             break;
           }
-          case 74: {
+          case 77: {
+            FlowCostSampleRate = input.ReadFloat();
+            break;
+          }
+          case 85: {
+            CommandSampleRate = input.ReadFloat();
+            break;
+          }
+          case 90: {
             if (accessPointsConfigWs_ == null) {
               AccessPointsConfigWs = new global::AcFunDanmu.Im.Basic.AccessPointsConfig();
             }
@@ -582,7 +652,15 @@ namespace AcFunDanmu.Im.Basic {
             CleanAccessPoint = input.ReadBool();
             break;
           }
-          case 74: {
+          case 77: {
+            FlowCostSampleRate = input.ReadFloat();
+            break;
+          }
+          case 85: {
+            CommandSampleRate = input.ReadFloat();
+            break;
+          }
+          case 90: {
             if (accessPointsConfigWs_ == null) {
               AccessPointsConfigWs = new global::AcFunDanmu.Im.Basic.AccessPointsConfig();
             }

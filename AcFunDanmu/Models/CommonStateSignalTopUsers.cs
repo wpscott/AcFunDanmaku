@@ -91,11 +91,9 @@ namespace AcFunDanmu {
     private static readonly pb::FieldCodec<global::AcFunDanmu.CommonStateSignalTopUsers.Types.TopUser> _repeated_user_codec
         = pb::FieldCodec.ForMessage(10, global::AcFunDanmu.CommonStateSignalTopUsers.Types.TopUser.Parser);
     private readonly pbc::RepeatedField<global::AcFunDanmu.CommonStateSignalTopUsers.Types.TopUser> user_ = new pbc::RepeatedField<global::AcFunDanmu.CommonStateSignalTopUsers.Types.TopUser>();
-    /**
-     * <summary>
-     *  topUser
-     * </summary>
-     */
+    /// <summary>
+    /// topUser
+    /// </summary>
     [global::System.Diagnostics.DebuggerNonUserCodeAttribute]
     [global::System.CodeDom.Compiler.GeneratedCode("protoc", null)]
     public pbc::RepeatedField<global::AcFunDanmu.CommonStateSignalTopUsers.Types.TopUser> User {

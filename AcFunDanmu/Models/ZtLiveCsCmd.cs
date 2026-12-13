@@ -27,7 +27,7 @@ namespace AcFunDanmu {
             "ChFadExpdmVDc0NtZC5wcm90bxIKQWNGdW5EYW5tdSJPCgtadExpdmVDc0Nt",
             "ZBIPCgdjbWRUeXBlGAEgASgJEg8KB3BheWxvYWQYAiABKAwSDgoGdGlja2V0",
             "GAMgASgJEg4KBmxpdmVJZBgEIAEoCSJaCg5adExpdmVDc0NtZEFjaxISCgpj",
-            "bWRBY2tUeXBlGAEgASgJEhEKCWVycm9yQ29kZRgCIAEoAxIQCghlcnJvck1z",
+            "bWRBY2tUeXBlGAEgASgJEhEKCWVycm9yQ29kZRgCIAEoBBIQCghlcnJvck1z",
             "ZxgDIAEoCRIPCgdwYXlsb2FkGAQgASgMYgZwcm90bzM="));
       descriptor = pbr::FileDescriptor.FromGeneratedCode(descriptorData,
           new pbr::FileDescriptor[] { },
@@ -411,10 +411,10 @@ namespace AcFunDanmu {
 
     /// <summary>Field number for the "errorCode" field.</summary>
     public const int ErrorCodeFieldNumber = 2;
-    private long errorCode_;
+    private ulong errorCode_;
     [global::System.Diagnostics.DebuggerNonUserCodeAttribute]
     [global::System.CodeDom.Compiler.GeneratedCode("protoc", null)]
-    public long ErrorCode {
+    public ulong ErrorCode {
       get { return errorCode_; }
       set {
         errorCode_ = value;
@@ -472,7 +472,7 @@ namespace AcFunDanmu {
     public override int GetHashCode() {
       int hash = 1;
       if (CmdAckType.Length != 0) hash ^= CmdAckType.GetHashCode();
-      if (ErrorCode != 0L) hash ^= ErrorCode.GetHashCode();
+      if (ErrorCode != 0UL) hash ^= ErrorCode.GetHashCode();
       if (ErrorMsg.Length != 0) hash ^= ErrorMsg.GetHashCode();
       if (Payload.Length != 0) hash ^= Payload.GetHashCode();
       if (_unknownFields != null) {
@@ -497,9 +497,9 @@ namespace AcFunDanmu {
         output.WriteRawTag(10);
         output.WriteString(CmdAckType);
       }
-      if (ErrorCode != 0L) {
+      if (ErrorCode != 0UL) {
         output.WriteRawTag(16);
-        output.WriteInt64(ErrorCode);
+        output.WriteUInt64(ErrorCode);
       }
       if (ErrorMsg.Length != 0) {
         output.WriteRawTag(26);
@@ -523,9 +523,9 @@ namespace AcFunDanmu {
         output.WriteRawTag(10);
         output.WriteString(CmdAckType);
       }
-      if (ErrorCode != 0L) {
+      if (ErrorCode != 0UL) {
         output.WriteRawTag(16);
-        output.WriteInt64(ErrorCode);
+        output.WriteUInt64(ErrorCode);
       }
       if (ErrorMsg.Length != 0) {
         output.WriteRawTag(26);
@@ -548,8 +548,8 @@ namespace AcFunDanmu {
       if (CmdAckType.Length != 0) {
         size += 1 + pb::CodedOutputStream.ComputeStringSize(CmdAckType);
       }
-      if (ErrorCode != 0L) {
-        size += 1 + pb::CodedOutputStream.ComputeInt64Size(ErrorCode);
+      if (ErrorCode != 0UL) {
+        size += 1 + pb::CodedOutputStream.ComputeUInt64Size(ErrorCode);
       }
       if (ErrorMsg.Length != 0) {
         size += 1 + pb::CodedOutputStream.ComputeStringSize(ErrorMsg);
@@ -572,7 +572,7 @@ namespace AcFunDanmu {
       if (other.CmdAckType.Length != 0) {
         CmdAckType = other.CmdAckType;
       }
-      if (other.ErrorCode != 0L) {
+      if (other.ErrorCode != 0UL) {
         ErrorCode = other.ErrorCode;
       }
       if (other.ErrorMsg.Length != 0) {
@@ -605,7 +605,7 @@ namespace AcFunDanmu {
             break;
           }
           case 16: {
-            ErrorCode = input.ReadInt64();
+            ErrorCode = input.ReadUInt64();
             break;
           }
           case 26: {
@@ -640,7 +640,7 @@ namespace AcFunDanmu {
             break;
           }
           case 16: {
-            ErrorCode = input.ReadInt64();
+            ErrorCode = input.ReadUInt64();
             break;
           }
           case 26: {

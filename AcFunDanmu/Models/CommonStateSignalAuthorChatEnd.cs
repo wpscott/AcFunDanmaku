@@ -118,11 +118,9 @@ namespace AcFunDanmu {
     /// <summary>Field number for the "endLiveId" field.</summary>
     public const int EndLiveIdFieldNumber = 3;
     private string endLiveId_ = "";
-    /**
-     * <summary>
-     *  endSourceLiveId
-     * </summary>
-     */
+    /// <summary>
+    /// endSourceLiveId
+    /// </summary>
     [global::System.Diagnostics.DebuggerNonUserCodeAttribute]
     [global::System.CodeDom.Compiler.GeneratedCode("protoc", null)]
     public string EndLiveId {

@@ -113,11 +113,9 @@ namespace AcFunDanmu {
     /// <summary>Field number for the "enableJumpPeerLiveRoom" field.</summary>
     public const int EnableJumpPeerLiveRoomFieldNumber = 3;
     private bool enableJumpPeerLiveRoom_;
-    /**
-     * <summary>
-     *  enableVisit
-     * </summary>
-     */
+    /// <summary>
+    /// enableVisit
+    /// </summary>
     [global::System.Diagnostics.DebuggerNonUserCodeAttribute]
     [global::System.CodeDom.Compiler.GeneratedCode("protoc", null)]
     public bool EnableJumpPeerLiveRoom {

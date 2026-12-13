@@ -5,7 +5,8 @@ package AcFunDanmu;
 message CommonStateSignalChatEnd {
 	string chatId = 1;
 	EndType endType = 2;
-	BannedInfo c = 3;
+	// ZtLiveScStatusChanged.BannedInfo, as the native client declares it.
+	BannedInfo bannedInfo = 3;
 
 	enum EndType {
 		UNKNOWN = 0;

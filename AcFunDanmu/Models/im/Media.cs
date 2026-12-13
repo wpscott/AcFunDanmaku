@@ -26,18 +26,18 @@ namespace AcFunDanmu.Im.Cloud.Message {
           string.Concat(
             "CgtNZWRpYS5wcm90bxIbQWNGdW5EYW5tdS5JbS5DbG91ZC5NZXNzYWdlGgtB",
             "dWRpby5wcm90bxoORW1vdGljb24ucHJvdG8aCkZpbGUucHJvdG8aC0ltYWdl",
-            "LnByb3RvGgtWaWRlby5wcm90byK7AgoFTWVkaWESMwoFaW1hZ2UYASABKAsy",
+            "LnByb3RvGgtWaWRlby5wcm90byLIAgoFTWVkaWESMwoFaW1hZ2UYASABKAsy",
             "Ii5BY0Z1bkRhbm11LkltLkNsb3VkLk1lc3NhZ2UuSW1hZ2VIABIzCgVhdWRp",
             "bxgCIAEoCzIiLkFjRnVuRGFubXUuSW0uQ2xvdWQuTWVzc2FnZS5BdWRpb0gA",
             "EjMKBXZpZGVvGAMgASgLMiIuQWNGdW5EYW5tdS5JbS5DbG91ZC5NZXNzYWdl",
             "LlZpZGVvSAASMQoEZmlsZRgEIAEoCzIhLkFjRnVuRGFubXUuSW0uQ2xvdWQu",
             "TWVzc2FnZS5GaWxlSAASOQoIZW1vdGljb24YBSABKAsyJS5BY0Z1bkRhbm11",
             "LkltLkNsb3VkLk1lc3NhZ2UuRW1vdGljb25IABILCgNwb3MYFCABKAUSDAoE",
-            "bmFtZRgVIAEoCUIKCghyZXNvdXJjZWIGcHJvdG8z"));
+            "bmFtZRgVIAEoCRILCgN1cmwYFiABKAlCCgoIcmVzb3VyY2ViBnByb3RvMw=="));
       descriptor = pbr::FileDescriptor.FromGeneratedCode(descriptorData,
           new pbr::FileDescriptor[] { global::AcFunDanmu.Im.Cloud.Message.AudioReflection.Descriptor, global::AcFunDanmu.Im.Cloud.Message.EmoticonReflection.Descriptor, global::AcFunDanmu.Im.Cloud.Message.FileReflection.Descriptor, global::AcFunDanmu.Im.Cloud.Message.ImageReflection.Descriptor, global::AcFunDanmu.Im.Cloud.Message.VideoReflection.Descriptor, },
           new pbr::GeneratedClrTypeInfo(null, null, new pbr::GeneratedClrTypeInfo[] {
-            new pbr::GeneratedClrTypeInfo(typeof(global::AcFunDanmu.Im.Cloud.Message.Media), global::AcFunDanmu.Im.Cloud.Message.Media.Parser, new[]{ "Image", "Audio", "Video", "File", "Emoticon", "Pos", "Name" }, new[]{ "Resource" }, null, null, null)
+            new pbr::GeneratedClrTypeInfo(typeof(global::AcFunDanmu.Im.Cloud.Message.Media), global::AcFunDanmu.Im.Cloud.Message.Media.Parser, new[]{ "Image", "Audio", "Video", "File", "Emoticon", "Pos", "Name", "Url" }, new[]{ "Resource" }, null, null, null)
           }));
     }
     #endregion
@@ -81,6 +81,7 @@ namespace AcFunDanmu.Im.Cloud.Message {
     public Media(Media other) : this() {
       pos_ = other.pos_;
       name_ = other.name_;
+      url_ = other.url_;
       switch (other.ResourceCase) {
         case ResourceOneofCase.Image:
           Image = other.Image.Clone();
@@ -192,6 +193,18 @@ namespace AcFunDanmu.Im.Cloud.Message {
       }
     }
 
+    /// <summary>Field number for the "url" field.</summary>
+    public const int UrlFieldNumber = 22;
+    private string url_ = "";
+    [global::System.Diagnostics.DebuggerNonUserCodeAttribute]
+    [global::System.CodeDom.Compiler.GeneratedCode("protoc", null)]
+    public string Url {
+      get { return url_; }
+      set {
+        url_ = pb::ProtoPreconditions.CheckNotNull(value, "value");
+      }
+    }
+
     private object resource_;
     /// <summary>Enum of possible cases for the "resource" oneof.</summary>
     public enum ResourceOneofCase {
@@ -238,6 +251,7 @@ namespace AcFunDanmu.Im.Cloud.Message {
       if (!object.Equals(Emoticon, other.Emoticon)) return false;
       if (Pos != other.Pos) return false;
       if (Name != other.Name) return false;
+      if (Url != other.Url) return false;
       if (ResourceCase != other.ResourceCase) return false;
       return Equals(_unknownFields, other._unknownFields);
     }
@@ -253,6 +267,7 @@ namespace AcFunDanmu.Im.Cloud.Message {
       if (resourceCase_ == ResourceOneofCase.Emoticon) hash ^= Emoticon.GetHashCode();
       if (Pos != 0) hash ^= Pos.GetHashCode();
       if (Name.Length != 0) hash ^= Name.GetHashCode();
+      if (Url.Length != 0) hash ^= Url.GetHashCode();
       hash ^= (int) resourceCase_;
       if (_unknownFields != null) {
         hash ^= _unknownFields.GetHashCode();
@@ -300,6 +315,10 @@ namespace AcFunDanmu.Im.Cloud.Message {
         output.WriteRawTag(170, 1);
         output.WriteString(Name);
       }
+      if (Url.Length != 0) {
+        output.WriteRawTag(178, 1);
+        output.WriteString(Url);
+      }
       if (_unknownFields != null) {
         _unknownFields.WriteTo(output);
       }
@@ -338,6 +357,10 @@ namespace AcFunDanmu.Im.Cloud.Message {
         output.WriteRawTag(170, 1);
         output.WriteString(Name);
       }
+      if (Url.Length != 0) {
+        output.WriteRawTag(178, 1);
+        output.WriteString(Url);
+      }
       if (_unknownFields != null) {
         _unknownFields.WriteTo(ref output);
       }
@@ -369,6 +392,9 @@ namespace AcFunDanmu.Im.Cloud.Message {
       if (Name.Length != 0) {
         size += 2 + pb::CodedOutputStream.ComputeStringSize(Name);
       }
+      if (Url.Length != 0) {
+        size += 2 + pb::CodedOutputStream.ComputeStringSize(Url);
+      }
       if (_unknownFields != null) {
         size += _unknownFields.CalculateSize();
       }
@@ -386,6 +412,9 @@ namespace AcFunDanmu.Im.Cloud.Message {
       }
       if (other.Name.Length != 0) {
         Name = other.Name;
+      }
+      if (other.Url.Length != 0) {
+        Url = other.Url;
       }
       switch (other.ResourceCase) {
         case ResourceOneofCase.Image:
@@ -492,6 +521,10 @@ namespace AcFunDanmu.Im.Cloud.Message {
             Name = input.ReadString();
             break;
           }
+          case 178: {
+            Url = input.ReadString();
+            break;
+          }
         }
       }
     #endif
@@ -562,6 +595,10 @@ namespace AcFunDanmu.Im.Cloud.Message {
           }
           case 170: {
             Name = input.ReadString();
+            break;
+          }
+          case 178: {
+            Url = input.ReadString();
             break;
           }
         }
