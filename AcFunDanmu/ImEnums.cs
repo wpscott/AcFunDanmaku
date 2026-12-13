@@ -1,4 +1,4 @@
-﻿namespace AcFunDanmu.Enums
+namespace AcFunDanmu.Enums
 {
     public static class ImEnums
     {
@@ -10,6 +10,8 @@
         public const string PUSH_CHANNEL_BASIC_INFO = "Push.Channel.BasicInfo.Changed";
         public const string PUSH_PASS_THROUGH = "Push.Message.PassThrough";
 
-        public const string PUSH_SESSION = "Push.Session";
+        // "Sesssion" (three s) is what the server actually sends. See ImcMessageType's sibling enum in AcFun's
+        // own ImSdk bundle: e.PushSession="Push.Sesssion". One letter short and the push never matches.
+        public const string PUSH_SESSION = "Push.Sesssion";
     }
 }

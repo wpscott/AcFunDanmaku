@@ -1,0 +1,260 @@
+using AcFunDanmu.Enums;
+using AcFunDanmu.Im.Basic;
+using AcFunDanmu.Im.Cloud.Config;
+using AcFunDanmu.Im.Cloud.Message;
+using AcFunDanmu.Im.Message;
+using Google.Protobuf;
+using Microsoft.Extensions.Logging;
+using Microsoft.Extensions.Logging.Abstractions;
+
+namespace AcFunDanmu;
+
+/// <summary>One private-message envelope, as it arrived.</summary>
+/// <param name="ContentType">The declared type, or null when the server sent a value the enum does not cover.</param>
+/// <param name="RawContentType">The integer as sent, so unknown values survive round-trips.</param>
+/// <param name="Content">The type-tagged body. Parse it with the type that matches <paramref name="ContentType"/>.</param>
+public sealed record ImMessage(
+    long SeqId,
+    long TargetId,
+    long TimestampMs,
+    ImcMessageType? ContentType,
+    int RawContentType,
+    string Title,
+    ByteString Content);
+
+/// <summary>A push this client does not model. Surfaced rather than dropped, so nothing is silently lost.</summary>
+public sealed record ImUnknownPush(string Command, int ContentType, ByteString Payload);
+
+/// <summary>
+/// The private-message link socket: a second, independent connection alongside the live danmu client.
+/// </summary>
+/// <remarks>
+/// <para>
+/// The IM service speaks the same framing and encryption as the live service, so only the identity and the
+/// command set differ: <c>kpn</c> is <c>ACFUN_APP</c> rather than <c>ACFUN_APP.LIVE_MATE</c>, and it requires a
+/// signed-in account because private messages belong to a user.
+/// </para>
+    /// <para>
+    /// Unknown content types are first-class: the server sends values that are not in <see cref="ImcMessageType"/>,
+    /// so a filter that trusts the enum would drop traffic.
+    /// </para>
+/// </remarks>
+public sealed class ImClient : IAsyncDisposable
+{
+    /// <summary>How many sessions to backfill on connect. The real client pulls on load too.</summary>
+    private const int SessionsToBackfill = 5;
+
+    /// <summary>Messages requested per session when backfilling.</summary>
+    private const int BackfillCount = 20;
+
+    private readonly LinkConnection _connection;
+    private readonly ILogger<ImClient> _logger;
+
+    public ImClient(LinkIdentity identity, ILogger<ImClient>? logger = null)
+        : this(identity, logger, null)
+    {
+    }
+
+    /// <summary>Seam for tests: lets a host supply the transport instead of dialling klink.</summary>
+    internal ImClient(LinkIdentity identity, ILogger<ImClient>? logger, IDanmuTransport? transport)
+    {
+        identity = identity ?? throw new ArgumentNullException(nameof(identity));
+
+        _logger = logger ?? NullLogger<ImClient>.Instance;
+        _connection = new LinkConnection(
+            transport ?? new WebSocketTransport(identity.Cookies),
+            identity,
+            _logger);
+    }
+
+    /// <summary>Raised for every message, whether it arrived as a push or was pulled.</summary>
+    public event Action<ImClient, ImMessage>? MessageReceived;
+
+    /// <summary>Raised for a push whose command this client does not model.</summary>
+    public event Action<ImClient, ImUnknownPush>? PushUnhandled;
+
+    /// <summary>Raised when a message carries a <c>contentType</c> outside <see cref="ImcMessageType"/>.</summary>
+    public event Action<ImClient, ImMessage>? UnknownContentType;
+
+    public long UserId => _connection.UserId;
+
+    /// <summary>Whether to request history for the first few sessions once the session list arrives.</summary>
+    public bool BackfillOnConnect { get; init; } = true;
+
+    /// <summary>
+    /// Connects, registers, and dispatches until the socket closes or <paramref name="cancellationToken"/> fires.
+    /// </summary>
+    public async Task RunAsync(CancellationToken cancellationToken = default)
+    {
+        await _connection.OpenAsync().ConfigureAwait(false);
+
+        // The link services register directly; only the retired TCP transport opened with a handshake.
+        if (_connection.RequiresHandshake)
+            throw new NotSupportedException("The private-message socket has no handshake command.");
+
+        await _connection.SendAsync(_connection.RegisterRequest()).ConfigureAwait(false);
+
+        var buffer = new byte[ClientUtils.FrameHeaderLength + 256 * 1024];
+
+        while (_connection.IsOpen && !cancellationToken.IsCancellationRequested)
+        {
+            var read = await _connection.ReceiveAsync(buffer).ConfigureAwait(false);
+
+            if (read == 0)
+            {
+                _logger.LogInformation("Private-message socket closed by the server");
+                break;
+            }
+
+            byte[]? securityKey = _connection.SecurityKey;
+            var downstream = ClientUtils.Decode(DownstreamPayload.Parser, buffer.AsSpan(0, read),
+                securityKey, _connection.SessionKey, out _);
+
+            if (downstream == null)
+            {
+                _logger.LogError("Dropped an undecodable IM frame ({Length} bytes)", read);
+                continue;
+            }
+
+            try
+            {
+                await DispatchAsync(downstream).ConfigureAwait(false);
+            }
+            catch (Exception ex)
+            {
+                _logger.LogError(ex, "Dispatching {Command}", downstream.Command);
+            }
+        }
+    }
+
+    /// <summary>Requests the service configuration. Harmless and cheap; the real client does it on connect.</summary>
+    public Task SendClientConfigGetAsync() =>
+        _connection.SendAsync(_connection.Encode(Command.CLIENT_CONFIG_GET,
+            new ClientConfigGetRequest { Version = 1 })).AsTask();
+
+    /// <summary>Requests the conversation list.</summary>
+    public Task SendSessionListAsync() =>
+        _connection.SendAsync(_connection.Encode(Command.MESSAGE_SESSION, new SessionListRequest())).AsTask();
+
+    /// <summary>Requests history for one conversation.</summary>
+    /// <param name="targetId">The conversation's user id, from <see cref="SessionListResponse"/>.</param>
+    /// <param name="maxSeq">Sequence to read back from; 0 asks the server for the newest window.</param>
+    public Task SendPullOldAsync(long targetId, long maxSeq = 0, int count = BackfillCount) =>
+        _connection.SendAsync(_connection.Encode(Command.MESSAGE_PULL_OLD, new PullOldRequest
+        {
+            TargetId = targetId,
+            MaxSeq = maxSeq,
+            Count = count,
+        })).AsTask();
+
+    public void Stop() => _connection.Cancel();
+
+    private async Task DispatchAsync(DownstreamPayload downstream)
+    {
+        switch (downstream.Command)
+        {
+            case Command.REGISTER:
+                var register = RegisterResponse.Parser.ParseFrom(downstream.PayloadData);
+                _connection.ApplyRegister(register);
+                _logger.LogInformation("Private-message socket registered (uid {UserId})", UserId);
+
+                await SendClientConfigGetAsync().ConfigureAwait(false);
+                await SendSessionListAsync().ConfigureAwait(false);
+                break;
+
+            case Command.CLIENT_CONFIG_GET:
+                var config = ClientConfigGetResponse.Parser.ParseFrom(downstream.PayloadData);
+                _logger.LogDebug("Client config version {Version}", config.Version);
+                break;
+
+            case Command.MESSAGE_SESSION:
+                HandleSessionList(SessionListResponse.Parser.ParseFrom(downstream.PayloadData));
+                await BackfillAsync(downstream).ConfigureAwait(false);
+                break;
+
+            case Command.MESSAGE_PULL_OLD:
+                foreach (var message in PullOldResponse.Parser.ParseFrom(downstream.PayloadData).Messages)
+                    Raise(message);
+                break;
+
+            case ImEnums.PUSH_MESSAGE:
+                Raise(Im.Message.Message.Parser.ParseFrom(downstream.PayloadData));
+                break;
+
+            case ImEnums.PUSH_SESSION:
+            case ImEnums.PUSH_SYNC_SESSION:
+            case ImEnums.DATA_UPDATE:
+            case ImEnums.PUSH_PASS_THROUGH:
+            case ImEnums.PUSH_CHANNEL_MESSAGE:
+            case ImEnums.PUSH_GROUP_MESSAGE:
+            case ImEnums.PUSH_CHANNEL_BASIC_INFO:
+                // Typing indicators, session deltas and data updates: not modelled yet, but never swallowed.
+                PushUnhandled?.Invoke(this, new ImUnknownPush(downstream.Command, 0, downstream.PayloadData));
+                break;
+
+            default:
+                _logger.LogDebug("Unhandled IM command {Command} (error {ErrorCode})", downstream.Command,
+                    downstream.ErrorCode);
+                PushUnhandled?.Invoke(this, new ImUnknownPush(downstream.Command ?? "(empty)", 0,
+                    downstream.PayloadData));
+                break;
+        }
+    }
+
+    private void HandleSessionList(SessionListResponse response)
+    {
+        _logger.LogInformation("Private-message session list: {Count} conversation(s)", response.Sessions.Count);
+
+        foreach (var session in response.Sessions)
+        {
+            _logger.LogDebug("Conversation {UserId}, max seq {MaxSeq}, unread {Unread}", session.Target?.Uid ?? 0,
+                session.MaxSeqId, session.UnreadMsgCount);
+        }
+    }
+
+    private async Task BackfillAsync(DownstreamPayload downstream)
+    {
+        if (!BackfillOnConnect) return;
+
+        var response = SessionListResponse.Parser.ParseFrom(downstream.PayloadData);
+
+        foreach (var session in response.Sessions.Take(SessionsToBackfill))
+        {
+            var targetId = session.Target?.Uid ?? 0;
+            if (targetId == 0) continue;
+
+            try
+            {
+                await SendPullOldAsync(targetId).ConfigureAwait(false);
+            }
+            catch (Exception ex)
+            {
+                _logger.LogWarning(ex, "Could not backfill conversation {UserId}", targetId);
+            }
+        }
+    }
+
+    private void Raise(Im.Message.Message message)
+    {
+        var rawType = message.ContentType;
+        var known = Enum.IsDefined(typeof(ImcMessageType), rawType);
+        var contentType = known ? (ImcMessageType)rawType : (ImcMessageType?)null;
+
+        // Placeholders are structural, not content; counting them as messages would inflate every total.
+        if (contentType == ImcMessageType.PlaceHolder) return;
+
+        var envelope = new ImMessage(message.SeqId, message.TargetId, message.TimestampMs, contentType, rawType,
+            message.Title, message.Content);
+
+        MessageReceived?.Invoke(this, envelope);
+
+        if (!known)
+        {
+            _logger.LogInformation("Message with unknown contentType {ContentType} from {TargetId}", rawType,
+                message.TargetId);
+            UnknownContentType?.Invoke(this, envelope);
+        }
+    }
+
+    public async ValueTask DisposeAsync() => await _connection.DisposeAsync().ConfigureAwait(false);
+}

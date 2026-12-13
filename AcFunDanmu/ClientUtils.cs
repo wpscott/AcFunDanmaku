@@ -1,9 +1,11 @@
-﻿using AcFunDanmu.Im.Basic;
+using AcFunDanmu.Im.Basic;
 using Google.Protobuf;
 using Microsoft.Extensions.Logging;
+using System.Buffers;
+using System.Buffers.Binary;
+using System.Buffers.Text;
 using System.Diagnostics;
 using System.IO.Compression;
-using System.Net.Sockets;
 using System.Runtime.CompilerServices;
 using System.Runtime.InteropServices;
 using System.Security.Cryptography;
@@ -15,18 +17,38 @@ namespace AcFunDanmu
     {
         private const int HEADER_OFFSET = 12;
         private const int IV_LENGTH = 16;
+        private const int AesBlockSize = 16;
+
+        /// <summary>Upper bound on a decompressed push payload, so a hostile frame cannot exhaust memory.</summary>
+        private const int MaxDecompressedBytes = 8 * 1024 * 1024;
+
+        /// <summary>Guards the shared <see cref="Aes"/>; see <see cref="GetAes"/>.</summary>
+        private static readonly object AesGate = new();
+
+        private static Aes? _cachedAes;
+        private static byte[]? _cachedKey;
+
+        /// <summary>Length of the 12-byte frame header (magic, version, header length, payload length).</summary>
+        public const int FrameHeaderLength = HEADER_OFFSET;
+
+        /// <summary>
+        /// The first four bytes of every frame: magic 0xABCD followed by version 1.
+        /// Big-endian on the wire, verified against AcFun's own ImSdk (whose <c>DataView</c> calls default to
+        /// big-endian) and against the captured frame in <c>17912421.har</c>: <c>AB CD 00 01</c>.
+        /// </summary>
+        public const uint FrameMagic = 0xABCD0001;
 
         private const int HMAC_SHA256_SIZE = 32;
 
         private const int NONCE_SIZE = sizeof(long);
 
-        public const string KuaishouZt = "https://api.kuaishouzt.com";
-        public const string AuthorAuth = "/rest/zt/live/authorAuth";
-        public const string LiveConfig = "/rest/zt/live/web/obs/config";
-        public const string LiveStatus = "/rest/zt/live/web/obs/status";
-        public const string StartPush = "/rest/zt/live/startPush";
-        public const string StopPush = "/rest/zt/live/stopPush";
-        public const string GiftAll = "/rest/zt/live/gift/all";
+        internal const string KuaishouZt = "https://api.kuaishouzt.com";
+        internal const string AuthorAuth = "/rest/zt/live/authorAuth";
+        internal const string LiveConfig = "/rest/zt/live/web/obs/config";
+        internal const string LiveStatus = "/rest/zt/live/web/obs/status";
+        internal const string StartPush = "/rest/zt/live/startPush";
+        internal const string StopPush = "/rest/zt/live/stopPush";
+        internal const string GiftAll = "/rest/zt/live/gift/all";
 
         private static readonly SortedList<string, string> QueryDict = new()
         {
@@ -37,86 +59,80 @@ namespace AcFunDanmu
             { "subBiz", "mainApp" }
         };
 
-        public static string Query => string.Join("&", QueryDict.Select(query => $"{query.Key}={query.Value}"));
-
-        [MethodImpl(MethodImplOptions.AggressiveInlining)]
-        private static void Copy<T>(in ReadOnlySpan<T> source, in int sourceIndex, in Span<T> target,
-            in int targetIndex, in int length)
+        /// <summary>The signed query string. Materialised once: the source dictionary never changes.</summary>
+        internal static readonly string Query =
+            string.Join("&", QueryDict.Select(query => $"{query.Key}={query.Value}"));
+        private static int Copy<T>(ReadOnlySpan<T> source, Span<T> target, int offset)
         {
-            for (var i = 0; i < length; i++) target[i + targetIndex] = source[i + sourceIndex];
+            source.CopyTo(target.Slice(offset, source.Length));
+            return offset + source.Length;
         }
 
-        [MethodImpl(MethodImplOptions.AggressiveInlining)]
-        private static void CopyLength(in Length length, in Span<byte> target, in int targetIndex)
+        /// <summary>
+        /// Returns the shared <see cref="Aes"/> for <paramref name="key"/>, rebuilding it when the key changes.
+        /// </summary>
+        /// <remarks>
+        /// <see cref="Aes"/> instances are not thread safe, so every caller must hold <see cref="AesGate"/> for the
+        /// duration of the operation. A session uses at most two keys (the service token for the handshake and
+        /// register, the session key afterwards), so in steady state this avoids constructing an AES provider per
+        /// frame.
+        /// </remarks>
+        private static Aes GetAes(byte[] key)
         {
-            if (BitConverter.IsLittleEndian)
-            {
-                target[targetIndex + 0] = length.b3;
-                target[targetIndex + 1] = length.b2;
-                target[targetIndex + 2] = length.b1;
-                target[targetIndex + 3] = length.b0;
-            }
-            else
-            {
-                target[targetIndex + 0] = length.b0;
-                target[targetIndex + 1] = length.b1;
-                target[targetIndex + 2] = length.b2;
-                target[targetIndex + 3] = length.b3;
-            }
+            if (_cachedAes != null && _cachedKey != null && _cachedKey.AsSpan().SequenceEqual(key))
+                return _cachedAes;
+
+            _cachedAes?.Dispose();
+            _cachedAes = Aes.Create();
+            _cachedAes.Key = key;
+            _cachedKey = key;
+
+            return _cachedAes;
         }
 
-        [MethodImpl(MethodImplOptions.AggressiveInlining)]
-        private static unsafe (Length, Length) EncodeLengths(in int headerLength, in int payloadLength)
-        {
-            fixed (int* headerPtr = &headerLength, payloadPtr = &payloadLength)
-            {
-                var header = Unsafe.AsRef<Length>(headerPtr);
-                var payload = Unsafe.AsRef<Length>(payloadPtr);
-
-                return (header, payload);
-            }
-        }
-
-        [MethodImpl(MethodImplOptions.AggressiveInlining)]
-        public static void EncodeAndSend(in NetworkStream? tcpStream, in PacketHeader header, in UpstreamPayload body,
-            in byte[]? key)
-
+        /// <summary>Frames and encrypts one message. The caller owns the returned buffer.</summary>
+        /// <remarks>
+        /// Takes <see cref="IMessage"/> rather than a concrete type so the same framing can produce an inbound
+        /// fixture in tests as well as an outbound request.
+        /// </remarks>
+        public static byte[] EncodeFrame(PacketHeader header, IMessage body, byte[]? key)
         {
             if (key == null)
+                throw new ArgumentNullException(nameof(key), "An encryption key is required to encode a frame.");
+
+            var headerBytes = header.ToByteArray();
+            var plain = body.ToByteArray();
+
+            // PKCS#7 always appends padding, so the ciphertext is the next whole block after the plaintext.
+            var cipherLength = (plain.Length / AesBlockSize + 1) * AesBlockSize;
+            var payloadOffset = HEADER_OFFSET + headerBytes.Length;
+
+            var data = new byte[payloadOffset + IV_LENGTH + cipherLength];
+            BinaryPrimitives.WriteUInt32BigEndian(data, FrameMagic);
+            BinaryPrimitives.WriteInt32BigEndian(data.AsSpan(4), headerBytes.Length);
+            BinaryPrimitives.WriteInt32BigEndian(data.AsSpan(8), IV_LENGTH + cipherLength);
+
+            headerBytes.CopyTo(data, HEADER_OFFSET);
+
+            // A fresh IV per frame, as the vendor's own encryption helper does.
+            var iv = data.AsSpan(payloadOffset, IV_LENGTH);
+            RandomNumberGenerator.Fill(iv);
+
+            int written;
+            lock (AesGate)
             {
-                Client.Logger.LogCritical("key is null");
-                return;
+                written = GetAes(key).EncryptCbc(plain, iv, data.AsSpan(payloadOffset + IV_LENGTH),
+                    PaddingMode.PKCS7);
             }
 
-            var (iv, encrypted) = Encrypt(key, body);
+            if (written != cipherLength)
+                throw new InvalidOperationException($"AES-CBC wrote {written} bytes, expected {cipherLength}.");
 
-            var bHeader = header.ToByteArray();
-
-            var len = HEADER_OFFSET + bHeader.Length + iv.Length + encrypted.Length;
-
-            Span<byte> data = stackalloc byte[len];
-            data[0] = 0xAB;
-            data[1] = 0xCD;
-            data[2] = 0x00;
-            data[3] = 0x01;
-
-            var (headerLength, payloadLength) = EncodeLengths(bHeader.Length, iv.Length + encrypted.Length);
-
-            CopyLength(headerLength, data, 4);
-            CopyLength(payloadLength, data, 8);
-            Copy(bHeader, 0, data, HEADER_OFFSET, bHeader.Length);
-            Copy(iv, 0, data, HEADER_OFFSET + bHeader.Length, iv.Length);
-            Copy(encrypted, 0, data, HEADER_OFFSET + bHeader.Length + iv.Length, encrypted.Length);
-
-            //Dump(data);
-
-            //Decode<UpstreamPayload>(data, key, key, out _);
-
-            tcpStream?.Write(data);
+            return data;
         }
 
 #if DEBUG
-        public static void Dump(in ReadOnlySpan<byte> data)
+        private static void Dump(ReadOnlySpan<byte> data)
         {
             for (var i = 0; i < data.Length; i++)
             {
@@ -129,45 +145,59 @@ namespace AcFunDanmu
             Console.WriteLine();
         }
 #endif
-
-        [MethodImpl(MethodImplOptions.AggressiveInlining)]
-        private static int ByteToInt32(in Length length) =>
-            (length.b0 << 24) | (length.b1 << 16) | (length.b2 << 8) | (length.b3 << 0);
-
-        [MethodImpl(MethodImplOptions.AggressiveInlining)]
-        private static unsafe (int, int) DecodeLengths(in ReadOnlySpan<byte> bytes)
-        {
-            fixed (byte* headerPtr = bytes)
-            {
-                var header = Unsafe.AsRef<Length>(headerPtr + 4);
-                var payload = Unsafe.AsRef<Length>(headerPtr + 8);
-
-                return (ByteToInt32(header), ByteToInt32(payload));
-            }
-        }
-
-        [MethodImpl(MethodImplOptions.AggressiveInlining)]
-        public static T? Decode<T>(in MessageParser<T> parser, in ReadOnlySpan<byte> bytes, in string securityKey,
+        public static T? Decode<T>(MessageParser<T> parser, Span<byte> bytes, string securityKey,
             in byte[] sessionKey, out PacketHeader header) where T : class, IMessage<T> =>
             Decode(parser, bytes, Convert.FromBase64String(securityKey), sessionKey, out header);
-
-        [MethodImpl(MethodImplOptions.AggressiveInlining)]
-        public static T? Decode<T>(in MessageParser<T> parser, in ReadOnlySpan<byte> bytes, in byte[] securityKey,
+        public static T? Decode<T>(MessageParser<T> parser, Span<byte> bytes, byte[] securityKey,
             in string sessionKey, out PacketHeader header) where T : class, IMessage<T> =>
             Decode(parser, bytes, securityKey, Convert.FromBase64String(sessionKey), out header);
-
-        [MethodImpl(MethodImplOptions.AggressiveInlining)]
-        public static T? Decode<T>(in MessageParser<T> parser, in ReadOnlySpan<byte> bytes, in string securityKey,
+        public static T? Decode<T>(MessageParser<T> parser, Span<byte> bytes, string securityKey,
             in string sessionKey, out PacketHeader header) where T : class, IMessage<T> =>
             Decode(parser, bytes, Convert.FromBase64String(securityKey), Convert.FromBase64String(sessionKey),
                 out header);
-
-        [MethodImpl(MethodImplOptions.AggressiveInlining)]
-        public static T? Decode<T>(in MessageParser<T> parser, in ReadOnlySpan<byte> bytes, in byte[]? securityKey,
+        public static T? Decode<T>(MessageParser<T> parser, Span<byte> bytes, byte[]? securityKey,
             in byte[]? sessionKey, out PacketHeader header) where T : class, IMessage<T>
 
         {
-            var (headerLength, payloadLength) = DecodeLengths(bytes);
+            header = null!; // only assigned once the frame validates; callers see null only with a null return
+
+            if (bytes.Length < HEADER_OFFSET)
+            {
+                Client.Logger.LogError("Frame is shorter than the {HeaderOffset}-byte frame header: {Length} bytes",
+                    HEADER_OFFSET, bytes.Length);
+                return null;
+            }
+
+            var magic = BinaryPrimitives.ReadUInt32BigEndian(bytes);
+            if (magic != FrameMagic)
+            {
+                Client.Logger.LogError("Unexpected frame magic 0x{Magic:X8}, expected 0x{Expected:X8}", magic,
+                    FrameMagic);
+                return null;
+            }
+
+            var headerLength = BinaryPrimitives.ReadInt32BigEndian(bytes[4..]);
+            var payloadLength = BinaryPrimitives.ReadInt32BigEndian(bytes[8..]);
+
+            if (headerLength < 0 || payloadLength < 0)
+            {
+                Client.Logger.LogError("Negative frame length: header {HeaderLength}, payload {PayloadLength}",
+                    headerLength, payloadLength);
+                return null;
+            }
+
+            var frameLength = (long)HEADER_OFFSET + headerLength + payloadLength;
+            if (frameLength > bytes.Length)
+            {
+                Client.Logger.LogError(
+                    "Frame declares more data than it carries: header {HeaderLength}, payload {PayloadLength}, frame {FrameLength}",
+                    headerLength, payloadLength, bytes.Length);
+                return null;
+            }
+
+            if (frameLength < bytes.Length)
+                Client.Logger.LogDebug("Frame carries {Trailing} trailing bytes",
+                    bytes.Length - frameLength);
 
             header = PacketHeader.Parser.ParseFrom(bytes.Slice(HEADER_OFFSET, headerLength));
 
@@ -177,80 +207,116 @@ namespace AcFunDanmu
                 return null;
             }
 
-            var payload = header.EncryptionMode switch
+            var framePayload = bytes.Slice(HEADER_OFFSET + headerLength, payloadLength);
+
+            ReadOnlySpan<byte> payload;
+            if (header.EncryptionMode == PacketHeader.Types.EncryptionMode.KEncryptionNone)
             {
-                PacketHeader.Types.EncryptionMode.KEncryptionServiceToken => Decrypt(securityKey!,
-                    bytes.Slice(HEADER_OFFSET + headerLength, payloadLength)),
-                PacketHeader.Types.EncryptionMode.KEncryptionSessionKey => Decrypt(sessionKey!,
-                    bytes.Slice(HEADER_OFFSET + headerLength, payloadLength)),
-                _ => bytes.Slice(HEADER_OFFSET + headerLength, payloadLength)
-            };
+                payload = framePayload;
+            }
+            else
+            {
+                var key = header.EncryptionMode == PacketHeader.Types.EncryptionMode.KEncryptionServiceToken
+                    ? securityKey
+                    : sessionKey;
 
-            //Client.Logger?.LogDebug("Payload length: {0} | DecodedPayloadLen: {1}", payload.Length, header.DecodedPayloadLen);
-            //Client.Logger?.LogDebug("Payload Base64: {0}", Convert.ToBase64String(payload));
-            //Dump(payload);
+                if (key == null)
+                {
+                    Client.Logger.LogCritical("No key for encryption mode {Mode}", header.EncryptionMode);
+                    return null;
+                }
 
-            Debug.Assert(payload != null, nameof(payload) + " != null");
-            if (Convert.ToUInt32(payload.Length) == header.DecodedPayloadLen) return parser.ParseFrom(payload);
+                if (!TryDecrypt(key, framePayload, out var plain, out var written))
+                {
+                    Client.Logger.LogError("Could not decrypt a {Length}-byte payload", framePayload.Length);
+                    return null;
+                }
 
-            Client.Logger.LogCritical("Payload length does not match");
+                payload = plain.AsSpan(0, written);
+            }
 
-            Client.Logger.LogDebug("Payload Data: {Data}", Convert.ToBase64String(payload));
+            if ((uint)payload.Length == header.DecodedPayloadLen) return parser.ParseFrom(payload);
+
+            Client.Logger.LogError("Decoded payload length mismatch: decoded {Decoded}, header declares {Declared}",
+                payload.Length, header.DecodedPayloadLen);
             return null;
         }
 
-        [MethodImpl(MethodImplOptions.AggressiveInlining)]
-        private static (byte[], byte[]) Encrypt(in byte[] key, in UpstreamPayload body)
+        /// <summary>
+        /// Decrypts one IV-prefixed AES-CBC payload into a fresh buffer.
+        /// </summary>
+        /// <remarks>
+        /// Allocates the plaintext once and decrypts into it, so a frame costs one buffer rather than a copy of
+        /// the ciphertext plus a copy of the result.
+        /// </remarks>
+        private static bool TryDecrypt(byte[] key, ReadOnlySpan<byte> payload, out byte[] plain, out int written)
         {
-            using var aes = Aes.Create();
-            using var encryptor = aes.CreateEncryptor(key, aes.IV);
+            plain = [];
+            written = 0;
 
-            using var ms = new MemoryStream();
-            using var cs = new CryptoStream(ms, encryptor, CryptoStreamMode.Write);
+            if (payload.Length <= IV_LENGTH)
+            {
+                Client.Logger.LogError("Encrypted payload too short to carry an IV: {Length} bytes", payload.Length);
+                return false;
+            }
 
-            body.WriteTo(cs);
-            cs.FlushFinalBlock();
+            plain = new byte[payload.Length - IV_LENGTH];
 
-            return (aes.IV, ms.ToArray());
+            try
+            {
+                int decrypted;
+                lock (AesGate)
+                {
+                    decrypted = GetAes(key).DecryptCbc(payload[IV_LENGTH..], payload[..IV_LENGTH], plain,
+                        PaddingMode.PKCS7);
+                }
+
+                written = decrypted;
+                return true;
+            }
+            catch (CryptographicException ex)
+            {
+                Client.Logger.LogError(ex, "AES-CBC decryption failed");
+                plain = [];
+                written = 0;
+                return false;
+            }
         }
 
-        [MethodImpl(MethodImplOptions.AggressiveInlining)]
-        private static byte[] Decrypt(in byte[] key, in ReadOnlySpan<byte> bytes)
-        {
-            using var aes = Aes.Create();
-            using var decryptor = aes.CreateDecryptor(key, bytes[..IV_LENGTH].ToArray());
-
-            return decryptor.TransformFinalBlock(bytes.ToArray(), IV_LENGTH, bytes.Length - IV_LENGTH);
-        }
-
-        [MethodImpl(MethodImplOptions.AggressiveInlining)]
-        private static ByteString Compress(in ByteString payload)
-        {
-            return GZip(CompressionMode.Compress, payload);
-        }
-
-        [MethodImpl(MethodImplOptions.AggressiveInlining)]
-        public static ByteString Decompress(in ByteString payload)
-        {
-            return GZip(CompressionMode.Decompress, payload);
-        }
-
-        [MethodImpl(MethodImplOptions.AggressiveInlining)]
-        private static ByteString GZip(in CompressionMode mode, in ByteString payload)
+        /// <summary>Decompresses a gzip push payload, refusing to inflate beyond <see cref="MaxDecompressedBytes"/>.</summary>
+        public static ByteString Decompress(ByteString payload)
         {
             using var input = new MemoryStream(payload.ToByteArray());
-            using var gzip = new GZipStream(input, mode);
+            using var gzip = new GZipStream(input, CompressionMode.Decompress);
             using var output = new MemoryStream();
 
-            gzip.CopyTo(output);
+            // A few kilobytes of compressed data can inflate to gigabytes; cap it and stream through a pooled
+            // buffer instead of letting CopyTo grow an unbounded MemoryStream.
+            var buffer = ArrayPool<byte>.Shared.Rent(16 * 1024);
+            try
+            {
+                int read;
+                while ((read = gzip.Read(buffer, 0, buffer.Length)) > 0)
+                {
+                    if (output.Length + read > MaxDecompressedBytes)
+                        throw new InvalidDataException(
+                            $"Decompressed payload exceeds the {MaxDecompressedBytes}-byte limit.");
+
+                    output.Write(buffer, 0, read);
+                }
+            }
+            finally
+            {
+                ArrayPool<byte>.Shared.Return(buffer);
+            }
 
             output.Position = 0;
 
             return ByteString.FromStream(output);
         }
-
-        [MethodImpl(MethodImplOptions.AggressiveInlining)]
-        private static unsafe string Sign(in string uri, in byte[] key, in Nonce nonce,
+        // `in` on Nonce is deliberate: the body takes the address of its fixed buffer, which only compiles
+        // against a readonly reference. Every other `in` in the library was removed.
+        private static unsafe string Sign(string uri, byte[] key, in Nonce nonce,
             in IEnumerable<KeyValuePair<string, string>>? extra = null)
 
         {
@@ -309,24 +375,15 @@ namespace AcFunDanmu
 
             return ToBase64Url(sign);
         }
-
-        [MethodImpl(MethodImplOptions.AggressiveInlining)]
-        private static unsafe string Sign(in string url, in byte[] key, in long nonce,
+        private static unsafe string Sign(string url, byte[] key, long nonce,
             in IEnumerable<KeyValuePair<string, string>>? extra = null)
 
         {
-            fixed (long* ptr = &nonce)
-            {
-                return Sign(url, key, Unsafe.AsRef<Nonce>(ptr), extra);
-            }
+            return Sign(url, key, Unsafe.As<long, Nonce>(ref nonce), extra);
         }
-
-        [MethodImpl(MethodImplOptions.AggressiveInlining)]
-        public static string Sign(in string url, in byte[] key,
+        internal static string Sign(string url, byte[] key,
             in IEnumerable<KeyValuePair<string, string>>? extra = null) =>
             Sign(url, key, GenerateNonce(), extra);
-
-        [MethodImpl(MethodImplOptions.AggressiveInlining)]
         private static unsafe Nonce GenerateNonce()
         {
             var now = DateTimeOffset.UtcNow.ToUnixTimeSeconds() / 60;
@@ -348,30 +405,13 @@ namespace AcFunDanmu
                 return nonce;
             }
         }
-
-        [MethodImpl(MethodImplOptions.AggressiveInlining)]
-        private static byte[] FromBase64Url(in string text)
+        private static byte[] FromBase64Url(string text)
         {
             var temp = text.Replace('-', '+').Replace('_', '/');
             var rem = 4 - (temp.Length & 3);
             return Convert.FromBase64String(rem == 4 ? temp : temp.PadRight(temp.Length + rem, '='));
         }
-
-        [MethodImpl(MethodImplOptions.AggressiveInlining)]
-        private static string ToBase64Url(in ReadOnlySpan<byte> data) =>
-            Convert.ToBase64String(data)
-                .Replace('/', '_')
-                .Replace('+', '-')
-                .Trim('=');
-
-        [StructLayout(LayoutKind.Explicit, Pack = 4, Size = 4)]
-        private readonly struct Length
-        {
-            [FieldOffset(0)] public readonly byte b0;
-            [FieldOffset(1)] public readonly byte b1;
-            [FieldOffset(2)] public readonly byte b2;
-            [FieldOffset(3)] public readonly byte b3;
-        }
+        private static string ToBase64Url(ReadOnlySpan<byte> data) => Base64Url.EncodeToString(data);
 
         [StructLayout(LayoutKind.Explicit, Pack = NONCE_SIZE, Size = NONCE_SIZE)]
         private unsafe struct Nonce

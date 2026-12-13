@@ -1,9 +1,9 @@
-﻿using AcFunDanmu.Enums;
+using AcFunDanmu.Enums;
 using AcFunDanmu.Im.Basic;
 using Google.Protobuf;
 using Microsoft.Extensions.Logging;
-using System.Net.Sockets;
 using System.Runtime.CompilerServices;
+using System.Text;
 using static AcFunDanmu.ClientUtils;
 
 namespace AcFunDanmu
@@ -20,34 +20,28 @@ namespace AcFunDanmu
         private const uint RETRY_COUNT = 1;
 
         private int _appId;
-        private long _heartbeatSeqId;
+        private ulong _heartbeatSeqId;
         private long _instanceId;
-        private long _lz4CompressionThreshold;
 
         private long _seqId = 1;
         private byte[]? _sessionKey;
         private int _ticketIndex;
 
-        private string Ticket => _tickets == null ? string.Empty : _tickets[_ticketIndex];
-
-        [MethodImpl(MethodImplOptions.AggressiveInlining)]
-        private void Register(in int appId, in RegisterResponse register)
+        private string Ticket => _tickets is { Length: > 0 } tickets
+            ? tickets[Math.Min(_ticketIndex, tickets.Length - 1)]
+            : string.Empty;
+        private void Register(int appId, RegisterResponse register)
         {
             _appId = appId;
             _instanceId = register.InstanceId;
             _sessionKey = register.SessKey.ToByteArray();
-            _lz4CompressionThreshold = register.SdkOption.Lz4CompressionThresholdBytes;
         }
-
-        [MethodImpl(MethodImplOptions.AggressiveInlining)]
         private void NextTicket()
         {
-            if (_tickets == null) return;
-            _ticketIndex = _ticketIndex++ % _tickets.Length;
+            if (_tickets is not { Length: > 0 }) return;
+            _ticketIndex = (_ticketIndex + 1) % _tickets.Length;
         }
-
-        [MethodImpl(MethodImplOptions.AggressiveInlining)]
-        private void HandshakeRequest(in NetworkStream? tcpStream)
+        private byte[] HandshakeRequest()
         {
             var handshake = new HandshakeRequest
             {
@@ -62,7 +56,7 @@ namespace AcFunDanmu
             header.TokenInfo = new TokenInfo
             {
                 TokenType = TokenInfo.Types.TokenType.KServiceToken,
-                Token = ByteString.FromBase64(_serviceToken)
+                Token = ByteString.CopyFrom(_serviceToken, Encoding.UTF8)
             };
 #if DEBUG
             Logger.LogTrace("--------");
@@ -74,11 +68,9 @@ namespace AcFunDanmu
             Logger.LogTrace("\t{Handshake}", handshake);
             Logger.LogTrace("--------");
 #endif
-            EncodeAndSend(tcpStream, header, payload, _securityKey);
+            return EncodeFrame(header, payload, _securityKey);
         }
-
-        [MethodImpl(MethodImplOptions.AggressiveInlining)]
-        private void RegisterRequest(in NetworkStream? tcpStream)
+        private byte[] RegisterRequest()
         {
             var register = new RegisterRequest
             {
@@ -110,7 +102,11 @@ namespace AcFunDanmu
             header.TokenInfo = new TokenInfo
             {
                 TokenType = TokenInfo.Types.TokenType.KServiceToken,
-                Token = ByteString.FromBase64(_serviceToken)
+                // The service token is an opaque string, not base64. It must be sent exactly as the handshake
+                // sends it (UTF-8 bytes); decoding it threw FormatException on the real token and aborted the
+                // session one step after a successful handshake. The Go implementation (orzogc/acfundanmu)
+                // does `[]byte(t.ServiceToken)` for both messages.
+                Token = ByteString.CopyFrom(_serviceToken, Encoding.UTF8)
             };
 
             Interlocked.Increment(ref _seqId);
@@ -124,11 +120,9 @@ namespace AcFunDanmu
             Logger.LogTrace("\t{Register}", register);
             Logger.LogTrace("--------");
 #endif
-            EncodeAndSend(tcpStream, header, payload, _securityKey);
+            return EncodeFrame(header, payload, _securityKey);
         }
-
-        [MethodImpl(MethodImplOptions.AggressiveInlining)]
-        private void KeepAliveRequest(in NetworkStream? tcpStream)
+        private byte[] KeepAliveRequest()
         {
             var keepAlive = new KeepAliveRequest
             {
@@ -151,11 +145,9 @@ namespace AcFunDanmu
             Logger.LogTrace("\t{KeepAlive}", keepAlive);
             Logger.LogTrace("--------");
 #endif
-            EncodeAndSend(tcpStream, header, payload, _sessionKey);
+            return EncodeFrame(header, payload, _sessionKey);
         }
-
-        [MethodImpl(MethodImplOptions.AggressiveInlining)]
-        private void EnterRoomRequest(in NetworkStream? tcpStream)
+        private byte[] EnterRoomRequest()
         {
             var enterRoom = new ZtLiveCsEnterRoom
             {
@@ -181,11 +173,9 @@ namespace AcFunDanmu
             Logger.LogTrace("\t\t{EnterRoom}", enterRoom);
             Logger.LogTrace("--------");
 #endif
-            EncodeAndSend(tcpStream, header, payload, _sessionKey);
+            return EncodeFrame(header, payload, _sessionKey);
         }
-
-        [MethodImpl(MethodImplOptions.AggressiveInlining)]
-        private void PushMessageResponse(in NetworkStream? tcpStream, in long headerSeqId)
+        private byte[] PushMessageResponse(long headerSeqId)
         {
             var payload = GeneratePayload(Command.PUSH_MESSAGE);
 
@@ -201,15 +191,13 @@ namespace AcFunDanmu
             Logger.LogTrace("\t{PushMessage}", "Empty");
             Logger.LogTrace("--------");
 #endif
-            EncodeAndSend(tcpStream, header, payload, _sessionKey);
+            return EncodeFrame(header, payload, _sessionKey);
         }
-
-        [MethodImpl(MethodImplOptions.AggressiveInlining)]
-        private void HeartbeatRequest(in NetworkStream? tcpStream)
+        private byte[] HeartbeatRequest()
         {
             var heartbeat = new ZtLiveCsHeartbeat
             {
-                ClientTimestampMs = DateTimeOffset.Now.ToUnixTimeMilliseconds(),
+				ClientTimestampMs = (ulong)DateTimeOffset.Now.ToUnixTimeMilliseconds(),
                 Sequence = _heartbeatSeqId
             };
 
@@ -232,11 +220,9 @@ namespace AcFunDanmu
             Logger.LogTrace("\t\t{Heartbeat}", heartbeat);
             Logger.LogTrace("--------");
 #endif
-            EncodeAndSend(tcpStream, header, payload, _sessionKey);
+            return EncodeFrame(header, payload, _sessionKey);
         }
-
-        [MethodImpl(MethodImplOptions.AggressiveInlining)]
-        private void UserExitRequest(in NetworkStream? tcpStream)
+        private byte[] UserExitRequest()
         {
             var userExit = GenerateCommand(GlobalCommand.USER_EXIT);
 
@@ -255,11 +241,9 @@ namespace AcFunDanmu
             Logger.LogTrace("\t{UserExit}", userExit);
             Logger.LogTrace("--------");
 #endif
-            EncodeAndSend(tcpStream, header, payload, _sessionKey);
+            return EncodeFrame(header, payload, _sessionKey);
         }
-
-        [MethodImpl(MethodImplOptions.AggressiveInlining)]
-        private void UnRegisterRequest(in NetworkStream? tcpStream)
+        private byte[] UnRegisterRequest()
         {
             var payload = GeneratePayload(Command.UNREGISTER);
 
@@ -274,11 +258,9 @@ namespace AcFunDanmu
             Logger.LogTrace("\t{UnRegister}", "Empty");
             Logger.LogTrace("--------");
 #endif
-            EncodeAndSend(tcpStream, header, payload, _sessionKey);
+            return EncodeFrame(header, payload, _sessionKey);
         }
-
-        [MethodImpl(MethodImplOptions.AggressiveInlining)]
-        private void PingRequest(in NetworkStream? tcpStream)
+        private byte[] PingRequest()
         {
             var ping = new PingRequest
             {
@@ -298,11 +280,9 @@ namespace AcFunDanmu
             Logger.LogTrace("\t{Ping}", ping);
             Logger.LogTrace("--------");
 #endif
-            EncodeAndSend(tcpStream, header, payload, _sessionKey);
+            return EncodeFrame(header, payload, _sessionKey);
         }
-
-        [MethodImpl(MethodImplOptions.AggressiveInlining)]
-        private ZtLiveCsCmd GenerateCommand(in string command, in IMessage? msg = null) =>
+        private ZtLiveCsCmd GenerateCommand(string command, IMessage? msg = null) =>
             new()
             {
                 CmdType = command,
@@ -310,9 +290,7 @@ namespace AcFunDanmu
                 LiveId = LiveId,
                 Payload = msg?.ToByteString() ?? ByteString.Empty
             };
-
-        [MethodImpl(MethodImplOptions.AggressiveInlining)]
-        private UpstreamPayload GeneratePayload(in string command, in IMessage? msg = null) =>
+        private UpstreamPayload GeneratePayload(string command, IMessage? msg = null) =>
             new()
             {
                 Command = command,
@@ -321,9 +299,7 @@ namespace AcFunDanmu
                 SubBiz = SUB_BIZ,
                 PayloadData = msg?.ToByteString() ?? ByteString.Empty
             };
-
-        [MethodImpl(MethodImplOptions.AggressiveInlining)]
-        private PacketHeader GenerateHeader(in int bodyLength,
+        private PacketHeader GenerateHeader(int bodyLength,
             in PacketHeader.Types.EncryptionMode encryptionMode =
                 PacketHeader.Types.EncryptionMode.KEncryptionSessionKey) =>
             new()

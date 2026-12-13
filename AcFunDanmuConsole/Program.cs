@@ -1,26 +1,12 @@
-﻿using AcFunDanmu;
+using AcFunDanmu;
 using AcFunDanmu.Enums;
-using AcFunDanmu.Im.Basic;
-using AcFunDanmu.Im.Cloud.Config;
-using AcFunDanmu.Im.Cloud.Message;
-using AcFunDanmu.Im.Message;
 using Google.Protobuf;
 using Microsoft.Extensions.Logging;
 using Serilog;
 using System;
-using System.Collections;
 using System.Collections.Generic;
-using System.Diagnostics;
-using System.Globalization;
-using System.IO;
-using System.Linq;
-using System.Net;
-using System.Reflection;
-using System.Text.Json;
-using System.Text.Json.Serialization;
 using System.Threading;
 using System.Threading.Tasks;
-using static AcFunDanmu.ClientUtils;
 using Timer = System.Timers.Timer;
 
 namespace AcFunDanmuConsole;
@@ -41,24 +27,12 @@ internal class Program
             .CreateLogger();
 
         await Start(args);
-
-        //DecodeHar(@".\hars\37181305.har");
     }
 
-    private static byte[] StreamConvert(in string stream)
+    private static Task Start(string[] args)
     {
-        Span<byte> data = stackalloc byte[stream.Length >> 1];
-        for (var i = 0; i < stream.Length >> 1; i++)
-        {
-            data[i] = byte.Parse(stream.AsSpan(i << 1, 2), NumberStyles.HexNumber);
-        }
-
-        return data.ToArray();
-    }
-
-    private static Task Start(IReadOnlyList<string> args)
-    {
-        if (args.Count != 1 || !long.TryParse(args[0], out var id)) return Task.CompletedTask;
+        // Usage: AcFunDanmuConsole <userId> [im]. The optional second argument opens the private-message socket.
+        if (args.Length == 0 || !long.TryParse(args[0], out var id)) return Task.CompletedTask;
 
         using EventWaitHandle ewh = new(false, EventResetMode.ManualReset);
 
@@ -66,7 +40,8 @@ internal class Program
         var resetTimer = new Timer(30000);
         resetTimer.Elapsed += (_, _) => { retry = 0; };
 
-        Client client = new(new LoggerFactory().AddSerilog().CreateLogger<Client>());
+        var loggerFactory = new LoggerFactory().AddSerilog();
+        Client client = new(loggerFactory.CreateLogger<Client>());
 
         client.Handler += HandleSignal; // Use your own signal handler
         client.OnEnd += () =>
@@ -82,7 +57,7 @@ internal class Program
                 retry++;
                 resetTimer.Start();
 
-                client.Start(id);
+                _ = client.StartAsync(id);
             }
             else
             {
@@ -91,11 +66,58 @@ internal class Program
             }
         };
 
-        client.Start(id);
+        _ = client.StartAsync(id);
+
+        if (args.Length > 1) _ = RunPrivateMessageSocketAsync(client, loggerFactory.CreateLogger<ImClient>());
 
         ewh.WaitOne();
 
         return Task.CompletedTask;
+    }
+
+    /// <summary>
+    /// Opens the private-message socket alongside the live one, once the live client has authenticated.
+    /// </summary>
+    /// <remarks>
+    /// A mailbox belongs to a signed-in account. A visitor token registers, and the server returns an empty
+    /// session list. This method catches and logs any failure, so the danmaku stream runs regardless.
+    /// </remarks>
+    private static async Task RunPrivateMessageSocketAsync(Client client, ILogger<ImClient> logger)
+    {
+        for (var attempt = 0; attempt < 60; attempt++)
+        {
+            var identity = client.CreatePrivateMessageIdentity();
+            if (identity != null)
+            {
+                await using var im = new ImClient(identity, logger);
+
+                im.MessageReceived += (_, message) =>
+                    Log.Information("IM {ContentType} from {TargetId}: {Title}", message.ContentType,
+                        message.TargetId, message.Title);
+
+                im.UnknownContentType += (_, message) =>
+                    Log.Information("IM unknown contentType {RawContentType} from {TargetId}", message.RawContentType,
+                        message.TargetId);
+
+                im.PushUnhandled += (_, push) => Log.Debug("IM unhandled push {Command}", push.Command);
+
+                using var cts = new CancellationTokenSource(TimeSpan.FromSeconds(30));
+                try
+                {
+                    await im.RunAsync(cts.Token);
+                }
+                catch (Exception ex)
+                {
+                    Log.Error(ex, "Private-message socket failed");
+                }
+
+                return;
+            }
+
+            await Task.Delay(500);
+        }
+
+        Log.Warning("Private-message socket skipped: the live client never authenticated");
     }
 
     private static void HandleSignal(Client sender, string messageType, ByteString payload)
@@ -200,9 +222,8 @@ internal class Program
                                  * 35 - 氧气瓶
                                  */
                                 var gift = CommonActionSignalGift.Parser.ParseFrom(pl);
-                                if (Client.Gifts.ContainsKey(gift.GiftId))
+                                if (Client.Gifts.TryGetValue(gift.GiftId, out var giftInfo))
                                 {
-                                    var giftInfo = Client.Gifts[gift.GiftId];
                                     Log.Information("{0} - {1}({2}) sent gift {3} × {4}, Combo: {5}, value: {6}",
                                         gift.SendTimeMs, gift.UserInfo.Nickname, gift.UserInfo.UserId,
                                         giftInfo.Name, gift.BatchSize, gift.ComboCount, gift.Rank);
@@ -317,245 +338,4 @@ internal class Program
                 break;
         }
     }
-
-    #region Others
-
-    private static void DumpCookie(CookieContainer cookiesContainer)
-    {
-        var hs = (Hashtable)cookiesContainer.GetType().InvokeMember("m_domainTable",
-            BindingFlags.NonPublic | BindingFlags.GetField |
-            BindingFlags.Instance, null, cookiesContainer, Array.Empty<object>());
-        Debug.Assert(hs != null, nameof(hs) + " != null");
-        foreach (string key in hs.Keys)
-        {
-            var uri = new Uri($"http://{key[1..]}/");
-            var collection = cookiesContainer.GetCookies(uri);
-            foreach (Cookie ck in collection) Log.Information($"{ck.Name} - {ck.Value}");
-        }
-    }
-
-    private class Message
-    {
-        [JsonPropertyName("type")] public string Type { get; init; }
-        [JsonPropertyName("data")] public string Data { get; init; }
-    }
-
-    private static readonly HashSet<string> Servers = new HashSet<string>()
-    {
-        "wss://klink-newproduct-ws1.kwaizt.com/",
-        "wss://klink-newproduct-ws2.kwaizt.com/",
-        "wss://klink-newproduct-ws3.kwaizt.com/",
-    };
-
-    private static void DecodeHar(string filePath)
-    {
-        var sessionKey = string.Empty;
-
-        using var file = new StreamReader(filePath);
-
-        using var json = JsonDocument.Parse(file.ReadToEnd());
-
-        var loginResponse = json.RootElement.GetProperty("log").GetProperty("entries").EnumerateArray()
-            .First(item =>
-                item.GetProperty("request").GetProperty("url").ToString() ==
-                "https://id.app.acfun.cn/rest/app/visitor/login");
-        using var login = JsonDocument.Parse(loginResponse.GetProperty("response").GetProperty("content")
-            .GetProperty("text").ToString());
-        var securityKey = login.RootElement.GetProperty("acSecurity").ToString();
-
-        var ws = json.RootElement.GetProperty("log").GetProperty("entries").EnumerateArray().First(item =>
-            Servers.Contains(item.GetProperty("request").GetProperty("url").ToString()));
-
-        var messages = JsonSerializer.Deserialize<Message[]>(ws.GetProperty("_webSocketMessages").ToString());
-
-        using var writer = new StreamWriter(@".\output.txt");
-
-        Debug.Assert(messages != null, nameof(messages) + " != null");
-        foreach (var message in messages)
-            switch (message.Type)
-            {
-                case "send":
-                {
-#if DEBUG
-                    var us = Decode(UpstreamPayload.Parser, Convert.FromBase64String(message.Data), securityKey,
-                        sessionKey,
-                        out var header);
-                    writer.WriteLine("Up\t\tHeaderSeqId {0}, SeqId {1}, Command: {2}", header.SeqId, us.SeqId,
-                        us.Command);
-                    writer.WriteLine("Header: {0}", header);
-                    writer.WriteLine("Payload Base64: {0}", us.ToByteString().ToBase64());
-                    writer.WriteLine("Payload: {0}", us);
-                    switch (us.Command)
-                    {
-                        case Command.REGISTER:
-                            var register = RegisterRequest.Parser.ParseFrom(us.PayloadData);
-                            writer.WriteLine(register);
-                            break;
-                        case Command.KEEP_ALIVE:
-                            var keepalive = KeepAliveRequest.Parser.ParseFrom(us.PayloadData);
-                            writer.WriteLine(keepalive);
-                            break;
-                        case Command.PING:
-                            var ping = PingRequest.Parser.ParseFrom(us.PayloadData);
-                            writer.WriteLine(ping);
-                            break;
-                        case Command.MESSAGE_SESSION:
-                            var session = SessionListRequest.Parser.ParseFrom(us.PayloadData);
-                            writer.WriteLine(session);
-                            break;
-                        case Command.MESSAGE_PULL_OLD:
-                            var pullold = PullOldRequest.Parser.ParseFrom(us.PayloadData);
-                            writer.WriteLine(pullold);
-                            break;
-                        case Command.CLIENT_CONFIG_GET:
-                            var configget = ClientConfigGetRequest.Parser.ParseFrom(us.PayloadData);
-                            writer.WriteLine(configget);
-                            break;
-                        case Command.GROUP_USER_GROUP_LIST:
-                            var usergrouplist = UserGroupListRequest.Parser.ParseFrom(us.PayloadData);
-                            writer.WriteLine(usergrouplist);
-                            break;
-                        case Command.GLOBAL_COMMAND:
-                            var cmd = ZtLiveCsCmd.Parser.ParseFrom(us.PayloadData);
-                            writer.WriteLine("\t{0}: {1}", Command.GLOBAL_COMMAND, cmd);
-                            switch (cmd.CmdType)
-                            {
-                                case GlobalCommand.ENTER_ROOM:
-                                    var enterRoom = ZtLiveCsEnterRoom.Parser.ParseFrom(cmd.Payload);
-                                    writer.WriteLine("\t\t{0}", enterRoom);
-                                    break;
-                                case GlobalCommand.HEARTBEAT:
-                                    var heartbeat = ZtLiveCsHeartbeat.Parser.ParseFrom(cmd.Payload);
-                                    writer.WriteLine("\t\t{0}", heartbeat);
-                                    break;
-                                case GlobalCommand.USER_EXIT:
-                                    var userExit = ZtLiveCsUserExit.Parser.ParseFrom(cmd.Payload);
-                                    writer.WriteLine("\t\t{0}", userExit);
-                                    break;
-                                default:
-                                    Log.Information("Unhandled Global.ZtLiveInteractive.CsCmd: {0}", cmd.CmdType);
-                                    Log.Information(cmd.ToByteString().ToBase64());
-                                    break;
-                            }
-
-                            break;
-                        case Command.PUSH_MESSAGE:
-                            writer.WriteLine("\tUpstream Push.Message: {0}", us.PayloadData.ToBase64());
-                            break;
-                        default:
-                            writer.WriteLine("Unknown upstream: {0}", us);
-                            break;
-                    }
-
-                    writer.WriteLine("--------------------------------");
-#endif
-                    break;
-                }
-                case "receive":
-                {
-                    var ds = Decode(DownstreamPayload.Parser, Convert.FromBase64String(message.Data), securityKey,
-                        sessionKey,
-                        out var header);
-                    writer.WriteLine("Down\tHeaderSeqId {0}, SeqId {1}, Command: {2}", header.SeqId, ds.SeqId,
-                        ds.Command);
-                    writer.WriteLine("Header: {0}", header);
-                    writer.WriteLine("Payload Base64: {0}", ds.ToByteString().ToBase64());
-                    writer.WriteLine("Payload: {0}", ds);
-                    switch (ds.Command)
-                    {
-                        case Command.REGISTER:
-                            var register = RegisterResponse.Parser.ParseFrom(ds.PayloadData);
-                            sessionKey = register.SessKey.ToBase64();
-                            writer.WriteLine(register);
-                            break;
-                        case Command.KEEP_ALIVE:
-                            var keepalive = KeepAliveResponse.Parser.ParseFrom(ds.PayloadData);
-                            writer.WriteLine(keepalive);
-                            break;
-                        case Command.PING:
-                            var ping = PingResponse.Parser.ParseFrom(ds.PayloadData);
-                            writer.WriteLine(ping);
-                            break;
-                        case Command.MESSAGE_SESSION:
-                            var session = SessionListResponse.Parser.ParseFrom(ds.PayloadData);
-                            writer.WriteLine(session);
-                            break;
-                        case Command.MESSAGE_PULL_OLD:
-                            var pullold = PullOldResponse.Parser.ParseFrom(ds.PayloadData);
-                            writer.WriteLine(pullold);
-                            break;
-                        case Command.CLIENT_CONFIG_GET:
-                            var configget = ClientConfigGetResponse.Parser.ParseFrom(ds.PayloadData);
-                            writer.WriteLine(configget);
-                            break;
-                        case Command.GROUP_USER_GROUP_LIST:
-                            var usergrouplist = UserGroupListResponse.Parser.ParseFrom(ds.PayloadData);
-                            writer.WriteLine(usergrouplist);
-                            break;
-                        case Command.GLOBAL_COMMAND:
-                            var cmd = ZtLiveCsCmdAck.Parser.ParseFrom(ds.PayloadData);
-                            writer.WriteLine("\t{0}: {1}", Command.GLOBAL_COMMAND, cmd);
-                            switch (cmd.CmdAckType)
-                            {
-                                case GlobalCommand.ENTER_ROOM_ACK:
-                                    var enterRoom = ZtLiveCsEnterRoomAck.Parser.ParseFrom(cmd.Payload);
-                                    writer.WriteLine("\t\t{0}", enterRoom);
-                                    break;
-                                case GlobalCommand.HEARTBEAT_ACK:
-                                    var heartbeat = ZtLiveCsHeartbeatAck.Parser.ParseFrom(cmd.Payload);
-                                    writer.WriteLine("\t\t{0}", heartbeat);
-                                    break;
-                                case GlobalCommand.USER_EXIT_ACK:
-                                    var userexit = ZtLiveCsUserExitAck.Parser.ParseFrom(cmd.Payload);
-                                    writer.WriteLine("\t\t{0}", userexit);
-                                    break;
-                                default:
-                                    Log.Information("Unhandled Global.ZtLiveInteractive.CsCmd: {0}", cmd.CmdAckType);
-                                    Log.Information(ds.PayloadData.ToBase64());
-                                    break;
-                            }
-
-                            break;
-                        case Command.PUSH_MESSAGE:
-                            var scmessage = ZtLiveScMessage.Parser.ParseFrom(ds.PayloadData);
-                            writer.WriteLine("\t{0}: {1}", Command.PUSH_MESSAGE, scmessage);
-                            var payload = scmessage.CompressionType == ZtLiveScMessage.Types.CompressionType.Gzip
-                                ? Decompress(scmessage.Payload)
-                                : scmessage.Payload;
-
-                            switch (scmessage.MessageType)
-                            {
-                                case PushMessage.ACTION_SIGNAL:
-                                case PushMessage.STATE_SIGNAL:
-                                case PushMessage.NOTIFY_SIGNAL:
-                                    // Handled by user
-                                    HandleSignal(null, scmessage.MessageType, payload);
-                                    break;
-                                case PushMessage.STATUS_CHANGED:
-                                    var statusChanged = ZtLiveScStatusChanged.Parser.ParseFrom(payload);
-                                    writer.WriteLine("\t\t{0}", statusChanged);
-                                    break;
-                                case PushMessage.TICKET_INVALID:
-                                    var ticketInvalid = ZtLiveScTicketInvalid.Parser.ParseFrom(payload);
-                                    writer.WriteLine("\t\t{0}", ticketInvalid);
-                                    break;
-                                default:
-                                    Log.Information("Unhandled Push.ZtLiveInteractive.Message: {0}",
-                                        scmessage.MessageType);
-                                    break;
-                            }
-
-                            break;
-                        default:
-                            writer.WriteLine("Unknown downstream: {0}", ds);
-                            break;
-                    }
-
-                    writer.WriteLine("--------------------------------");
-                    break;
-                }
-            }
-    }
-
-    #endregion
 }
