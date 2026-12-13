@@ -50,6 +50,9 @@ public sealed class ImClient : IAsyncDisposable
     private readonly LinkConnection _connection;
     private readonly ILogger<ImClient> _logger;
 
+    private SyncCookie? _syncCookie;
+    private bool _sessionListRetried;
+
     public ImClient(LinkIdentity identity, ILogger<ImClient>? logger = null)
         : this(identity, logger, null)
     {
@@ -136,9 +139,9 @@ public sealed class ImClient : IAsyncDisposable
             new ClientConfigGetRequest { Version = 1 })).AsTask();
 
     /// <summary>Requests the conversation list.</summary>
-    public Task SendSessionListAsync() =>
-        _connection.SendAsync(_connection.Encode(Command.MESSAGE_SESSION, new SessionListRequest())).AsTask();
-
+    public Task SendSessionListAsync(SyncCookie? syncCookie = null) =>
+        _connection.SendAsync(_connection.Encode(Command.MESSAGE_SESSION,
+            new SessionListRequest { SyncCookie = syncCookie })).AsTask();
     /// <summary>Requests history for one conversation.</summary>
     /// <param name="targetId">The conversation's user id, from <see cref="SessionListResponse"/>.</param>
     /// <param name="maxSeq">Sequence to read back from; 0 asks the server for the newest window.</param>
@@ -173,7 +176,19 @@ public sealed class ImClient : IAsyncDisposable
                 break;
 
             case Command.MESSAGE_SESSION:
-                HandleSessionList(SessionListResponse.Parser.ParseFrom(downstream.PayloadData));
+                var sessions = SessionListResponse.Parser.ParseFrom(downstream.PayloadData);
+                if (sessions.SyncCookie != null) _syncCookie = sessions.SyncCookie;
+                HandleSessionList(sessions);
+
+                // The captured client always sends a cookie. Without one the server can answer empty, so
+                // retry once with an explicit empty cookie before concluding the mailbox has nothing.
+                if (sessions.Sessions.Count == 0 && !_sessionListRetried)
+                {
+                    _sessionListRetried = true;
+                    _logger.LogInformation("Session list came back empty, retrying with an explicit sync cookie");
+                    await SendSessionListAsync(_syncCookie ?? new SyncCookie()).ConfigureAwait(false);
+                }
+
                 await BackfillAsync(downstream).ConfigureAwait(false);
                 break;
 
@@ -208,7 +223,9 @@ public sealed class ImClient : IAsyncDisposable
 
     private void HandleSessionList(SessionListResponse response)
     {
-        _logger.LogInformation("Private-message session list: {Count} conversation(s)", response.Sessions.Count);
+        _logger.LogInformation(
+            "Private-message session list: {Count} conversation(s), category {CategoryId}, full fetch {FullFetch}, cookie {HasCookie}",
+            response.Sessions.Count, response.CategoryId, !response.NotFullFetch, response.SyncCookie != null);
 
         foreach (var session in response.Sessions)
         {

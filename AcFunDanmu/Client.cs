@@ -274,7 +274,7 @@ namespace AcFunDanmu
         {
             if (_userId <= 0 || string.IsNullOrEmpty(_serviceToken) || _securityKey == null) return null;
 
-            return LinkIdentity.ForPrivateMessages(_userId, _serviceToken, _securityKey, CookieContainer);
+            return LinkIdentity.ForPrivateMessages(_userId, _serviceToken, _securityKey, CookieContainer, DeviceId);
         }
 
         private static HttpClient CreateHttpClient(string referer) => CreateHttpClient(new Uri(referer));

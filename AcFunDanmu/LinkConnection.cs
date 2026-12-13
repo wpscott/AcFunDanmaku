@@ -20,11 +20,12 @@ public sealed record LinkIdentity(
     string SubBiz,
     string ServiceToken,
     byte[] SecurityKey,
-    CookieContainer Cookies)
+    CookieContainer Cookies,
+    string? DeviceId = null)
 {
     public static LinkIdentity ForPrivateMessages(long userId, string serviceToken, byte[] securityKey,
-        CookieContainer cookies) =>
-        new(13, userId, "ACFUN_APP", "PC_WEB", "mainApp", serviceToken, securityKey, cookies);
+        CookieContainer cookies, string? deviceId = null) =>
+        new(13, userId, "ACFUN_APP", "PC_WEB", "mainApp", serviceToken, securityKey, cookies, deviceId);
 }
 
 /// <summary>
@@ -146,6 +147,7 @@ internal sealed class LinkConnection : IAsyncDisposable
             Kpn = _identity.Kpn,
             Kpf = _identity.Kpf,
             Uid = _identity.UserId,
+            Did = _identity.DeviceId ?? string.Empty,
         },
     });
 
