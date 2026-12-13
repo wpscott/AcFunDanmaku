@@ -28,6 +28,31 @@ public sealed record ImMessage(
 /// <summary>A push this client does not model. Surfaced rather than dropped, so nothing is silently lost.</summary>
 public sealed record ImUnknownPush(string Command, int ContentType, ByteString Payload);
 
+/// <summary>What the private-message socket is doing.</summary>
+public enum ImConnectionState
+{
+    Connecting,
+
+    /// <summary>The server accepted the register; the account is signed in.</summary>
+    Registered,
+
+    /// <summary>The conversation list arrived, so monitoring is live.</summary>
+    Ready,
+
+    /// <summary>The server rejected the token, so the client must run a QR login again.</summary>
+    LoginRequired,
+
+    /// <summary>The server says this command or service is unavailable to the account.</summary>
+    Disabled,
+
+    Failed,
+
+    Stopped,
+}
+
+/// <summary>A state change worth showing to the caller.</summary>
+public sealed record ImStatus(ImConnectionState State, string? Detail = null, int ErrorCode = 0);
+
 /// <summary>
 /// The private-message link socket: a second, independent connection alongside the live danmu client.
 /// </summary>
@@ -79,6 +104,36 @@ public sealed class ImClient : IAsyncDisposable
     /// <summary>Raised for a push whose command this client does not model.</summary>
     public event Action<ImClient, ImUnknownPush>? PushUnhandled;
 
+    /// <summary>Raised for each connection-state change: register accepted, monitoring live, token rejected, stopped.</summary>
+    public event Action<ImClient, ImStatus>? StatusChanged;
+
+    private void RaiseStatus(ImConnectionState state, string? detail = null, int errorCode = 0)
+    {
+        _logger.LogInformation("Private-message socket {State}{Detail}", state,
+            string.IsNullOrEmpty(detail) ? string.Empty : $": {detail}");
+
+        try
+        {
+            StatusChanged?.Invoke(this, new ImStatus(state, detail, errorCode));
+        }
+        catch (Exception ex)
+        {
+            _logger.LogError(ex, "StatusChanged handler threw");
+        }
+    }
+
+    private static ImConnectionState Classify(int errorCode) => (LinkErrorCode)errorCode switch
+    {
+        LinkErrorCode.InvalidToken or LinkErrorCode.InvalidTokenPasswordChanged or
+        LinkErrorCode.InvalidTokenTokenExpired or LinkErrorCode.InvalidTokenTokenValueError or
+        LinkErrorCode.InvalidTokenLoginOnOtherDevice or LinkErrorCode.InvalidFormatToken =>
+            ImConnectionState.LoginRequired,
+
+        LinkErrorCode.ServiceUnavailable or LinkErrorCode.InvalidCommand => ImConnectionState.Disabled,
+
+        _ => ImConnectionState.Failed,
+    };
+
     /// <summary>Raised when a message carries a <c>contentType</c> outside <see cref="ImcMessageType"/>.</summary>
     public event Action<ImClient, ImMessage>? UnknownContentType;
 
@@ -95,44 +150,58 @@ public sealed class ImClient : IAsyncDisposable
     /// </summary>
     public async Task RunAsync(CancellationToken cancellationToken = default)
     {
-        await _connection.OpenAsync().ConfigureAwait(false);
+        RaiseStatus(ImConnectionState.Connecting);
 
-        // The link services register directly; only the retired TCP transport opened with a handshake.
-        if (_connection.RequiresHandshake)
-            throw new NotSupportedException("The private-message socket has no handshake command.");
-
-        await _connection.SendAsync(_connection.RegisterRequest()).ConfigureAwait(false);
-
-        var buffer = new byte[ClientUtils.FrameHeaderLength + 256 * 1024];
-
-        while (_connection.IsOpen && !cancellationToken.IsCancellationRequested)
+        try
         {
-            var read = await _connection.ReceiveAsync(buffer).ConfigureAwait(false);
-
-            if (read == 0)
+            await _connection.OpenAsync().ConfigureAwait(false);
+    
+            // The link services register directly; this protocol has no handshake command.
+            if (_connection.RequiresHandshake)
+                throw new NotSupportedException("The private-message socket has no handshake command.");
+    
+            await _connection.SendAsync(_connection.RegisterRequest()).ConfigureAwait(false);
+    
+            var buffer = new byte[ClientUtils.FrameHeaderLength + 256 * 1024];
+    
+            while (_connection.IsOpen && !cancellationToken.IsCancellationRequested)
             {
-                _logger.LogInformation("Private-message socket closed by the server");
-                break;
+                var read = await _connection.ReceiveAsync(buffer).ConfigureAwait(false);
+    
+                if (read == 0)
+                {
+                    _logger.LogInformation("Private-message socket closed by the server");
+                    break;
+                }
+    
+                byte[]? securityKey = _connection.SecurityKey;
+                var downstream = ClientUtils.Decode(DownstreamPayload.Parser, buffer.AsSpan(0, read),
+                    securityKey, _connection.SessionKey, out _);
+    
+                if (downstream == null)
+                {
+                    _logger.LogError("Dropped an undecodable IM frame ({Length} bytes)", read);
+                    continue;
+                }
+    
+                try
+                {
+                    await DispatchAsync(downstream).ConfigureAwait(false);
+                }
+                catch (Exception ex)
+                {
+                    _logger.LogError(ex, "Dispatching {Command}", downstream.Command);
+                }
             }
-
-            byte[]? securityKey = _connection.SecurityKey;
-            var downstream = ClientUtils.Decode(DownstreamPayload.Parser, buffer.AsSpan(0, read),
-                securityKey, _connection.SessionKey, out _);
-
-            if (downstream == null)
-            {
-                _logger.LogError("Dropped an undecodable IM frame ({Length} bytes)", read);
-                continue;
-            }
-
-            try
-            {
-                await DispatchAsync(downstream).ConfigureAwait(false);
-            }
-            catch (Exception ex)
-            {
-                _logger.LogError(ex, "Dispatching {Command}", downstream.Command);
-            }
+        }
+        catch (Exception ex) when (ex is not OperationCanceledException)
+        {
+            RaiseStatus(ImConnectionState.Failed, ex.Message);
+            throw;
+        }
+        finally
+        {
+            RaiseStatus(ImConnectionState.Stopped);
         }
     }
 
@@ -170,9 +239,15 @@ public sealed class ImClient : IAsyncDisposable
         switch (downstream.Command)
         {
             case Command.REGISTER:
+                if (downstream.ErrorCode != 0)
+                {
+                    RaiseStatus(Classify(downstream.ErrorCode), downstream.ErrorMsg, downstream.ErrorCode);
+                    break;
+                }
+
                 var register = RegisterResponse.Parser.ParseFrom(downstream.PayloadData);
                 _connection.ApplyRegister(register);
-                _logger.LogInformation("Private-message socket registered (uid {UserId})", UserId);
+                RaiseStatus(ImConnectionState.Registered, $"uid {UserId}");
 
                 await SendClientConfigGetAsync().ConfigureAwait(false);
                 await SendSessionListAsync().ConfigureAwait(false);
@@ -189,6 +264,7 @@ public sealed class ImClient : IAsyncDisposable
                 var sessions = SessionListResponse.Parser.ParseFrom(downstream.PayloadData);
                 if (sessions.SyncCookie != null) _syncCookie = sessions.SyncCookie;
                 HandleSessionList(sessions);
+                RaiseStatus(ImConnectionState.Ready, $"{sessions.Sessions.Count} conversation(s)");
 
                 // The captured client always sends a cookie. Without one the server can answer empty, so
                 // retry once with an explicit empty cookie before concluding the mailbox has nothing.
@@ -226,6 +302,13 @@ public sealed class ImClient : IAsyncDisposable
             default:
                 _logger.LogDebug("Unhandled IM command {Command} (error {ErrorCode})", downstream.Command,
                     downstream.ErrorCode);
+
+                if (downstream.ErrorCode != 0)
+                {
+                    var state = Classify(downstream.ErrorCode);
+                    if (state != ImConnectionState.Failed)
+                        RaiseStatus(state, downstream.ErrorMsg, downstream.ErrorCode);
+                }
                 PushUnhandled?.Invoke(this, new ImUnknownPush(downstream.Command ?? "(empty)", 0,
                     downstream.PayloadData));
                 break;

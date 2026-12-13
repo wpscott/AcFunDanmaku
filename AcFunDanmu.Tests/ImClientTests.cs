@@ -242,6 +242,66 @@ public sealed class ImClientTests
 
         return ClientUtils.EncodeFrame(header, downstream, SessionKey);
     }
+    [Fact]
+    public async Task ReportsTheConnectionLifecycle()
+    {
+        var transport = new FakeTransport();
+        transport.Enqueue(BuildRegisterResponse(transport));
+        transport.Enqueue(BuildSessionList(transport, targetUid: 42, maxSeq: 7));
+        transport.Enqueue(BuildPullResponse(transport, messages: 1));
+
+        await using var client = NewClient(transport);
+        var states = new List<ImConnectionState>();
+        client.StatusChanged += (_, status) => states.Add(status.State);
+
+        await client.RunAsync(TestContext.Current.CancellationToken);
+
+        Assert.Equal(
+            [ImConnectionState.Connecting, ImConnectionState.Registered, ImConnectionState.Ready,
+                ImConnectionState.Stopped],
+            states);
+    }
+
+    [Fact]
+    public async Task ReportsARejectedTokenInsteadOfSigningIn()
+    {
+        var transport = new FakeTransport();
+        transport.Enqueue(BuildError(Command.REGISTER, (int)LinkErrorCode.InvalidToken));
+
+        await using var client = NewClient(transport);
+        var statuses = new List<ImStatus>();
+        client.StatusChanged += (_, status) => statuses.Add(status);
+
+        await client.RunAsync(TestContext.Current.CancellationToken);
+
+        var rejected = Assert.Single(statuses, status => status.State == ImConnectionState.LoginRequired);
+        Assert.Equal((int)LinkErrorCode.InvalidToken, rejected.ErrorCode);
+        Assert.DoesNotContain(statuses, status => status.State == ImConnectionState.Registered);
+    }
+
+    private static byte[] BuildError(string command, int errorCode)
+    {
+        var downstream = new DownstreamPayload
+        {
+            Command = command,
+            SeqId = 1,
+            ErrorCode = errorCode,
+            ErrorMsg = "test",
+        };
+
+        var header = new PacketHeader
+        {
+            AppId = 0,
+            Uid = 311509,
+            InstanceId = 42,
+            DecodedPayloadLen = (uint)downstream.CalculateSize(),
+            EncryptionMode = PacketHeader.Types.EncryptionMode.KEncryptionServiceToken,
+            SeqId = 1,
+            Kpn = "ACFUN_APP",
+        };
+
+        return ClientUtils.EncodeFrame(header, downstream, SecurityKey);
+    }
     private static ImClient NewClient(FakeTransport transport) =>
         new(LinkIdentity.ForPrivateMessages(311509, "opaque-service-token", SecurityKey, new CookieContainer()),
             null, transport);
