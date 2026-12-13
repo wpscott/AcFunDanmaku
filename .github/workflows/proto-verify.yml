@@ -1,7 +1,7 @@
 name: proto-verify
 
 # Fails when AcFunDanmu/protos and AcFunDanmu/Models disagree, so the schema cannot drift unnoticed again.
-# The checked-in models are libprotoc 32.0 output; verify.ps1 asserts that exact version.
+# The checked-in models are libprotoc 32.0 output; gen.ps1 -Check asserts that exact version.
 
 permissions:
   contents: read
@@ -41,4 +41,4 @@ jobs:
 
       - name: Verify models match the proto tree
         shell: pwsh
-        run: ./tools/proto/verify.ps1
+        run: ./tools/proto/gen.ps1 -Check
