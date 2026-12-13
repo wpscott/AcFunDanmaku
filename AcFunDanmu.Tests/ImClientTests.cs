@@ -127,6 +127,65 @@ public sealed class ImClientTests
         Assert.Equal(ImEnums.DATA_UPDATE, push.Command);
     }
 
+    [Fact]
+    public async Task BackfillCarriesTheTargetUserTheServerRequires()
+    {
+        var transport = new FakeTransport();
+        transport.Enqueue(BuildRegisterResponse(transport));
+        transport.Enqueue(BuildSessionList(transport, targetUid: 42, maxSeq: 7));
+
+        await using var client = NewClient(transport);
+        await client.RunAsync(TestContext.Current.CancellationToken);
+
+        var pull = transport.Sent
+            .Select(frame => ClientUtils.Decode(UpstreamPayload.Parser, frame, SecurityKey, SessionKey, out _))
+            .FirstOrDefault(message => message?.Command == Command.MESSAGE_PULL_OLD);
+
+        Assert.NotNull(pull);
+
+        var request = AcFunDanmu.Im.Message.PullOldRequest.Parser.ParseFrom(pull!.PayloadData);
+
+        // Sending only targetId makes the server answer with zero messages.
+        Assert.Equal(42, request.Target?.Uid);
+        Assert.Equal(42, request.TargetId);
+        Assert.Equal("42", request.StrTargetId);
+        Assert.Equal(7, request.MaxSeq);
+        Assert.True(request.Count > 0);
+    }
+
+    private static byte[] BuildSessionList(FakeTransport transport, long targetUid, long maxSeq)
+    {
+        var response = new AcFunDanmu.Im.Message.SessionListResponse
+        {
+            SyncCookie = new SyncCookie { SyncOffset = 1 },
+        };
+
+        response.Sessions.Add(new AcFunDanmu.Im.Message.ChatSession
+        {
+            Target = new User { AppId = 0, Uid = targetUid },
+            MaxSeqId = maxSeq,
+        });
+
+        var downstream = new DownstreamPayload
+        {
+            Command = Command.MESSAGE_SESSION,
+            SeqId = 1,
+            PayloadData = response.ToByteString(),
+        };
+
+        var header = new PacketHeader
+        {
+            AppId = 0,
+            Uid = 311509,
+            InstanceId = 42,
+            DecodedPayloadLen = (uint)downstream.CalculateSize(),
+            EncryptionMode = PacketHeader.Types.EncryptionMode.KEncryptionSessionKey,
+            SeqId = 1,
+            Kpn = "ACFUN_APP",
+        };
+
+        return ClientUtils.EncodeFrame(header, downstream, SessionKey);
+    }
     private static ImClient NewClient(FakeTransport transport) =>
         new(LinkIdentity.ForPrivateMessages(311509, "opaque-service-token", SecurityKey, new CookieContainer()),
             null, transport);

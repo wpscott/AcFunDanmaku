@@ -4,6 +4,7 @@ using AcFunDanmu.Im.Cloud.Config;
 using AcFunDanmu.Im.Cloud.Message;
 using AcFunDanmu.Im.Message;
 using Google.Protobuf;
+using System.Globalization;
 using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Logging.Abstractions;
 
@@ -145,13 +146,20 @@ public sealed class ImClient : IAsyncDisposable
     /// <summary>Requests history for one conversation.</summary>
     /// <param name="targetId">The conversation's user id, from <see cref="SessionListResponse"/>.</param>
     /// <param name="maxSeq">Sequence to read back from; 0 asks the server for the newest window.</param>
-    public Task SendPullOldAsync(long targetId, long maxSeq = 0, int count = BackfillCount) =>
-        _connection.SendAsync(_connection.Encode(Command.MESSAGE_PULL_OLD, new PullOldRequest
+    public Task SendPullOldAsync(long targetId, long maxSeq = 0, int count = BackfillCount)
+    {
+        _logger.LogDebug("Pulling conversation {TargetId} from seq {MaxSeq}, count {Count}", targetId, maxSeq,
+            count);
+
+        return _connection.SendAsync(_connection.Encode(Command.MESSAGE_PULL_OLD, new PullOldRequest
         {
+            Target = new User { AppId = 0, Uid = targetId },
             TargetId = targetId,
+            StrTargetId = targetId.ToString(CultureInfo.InvariantCulture),
             MaxSeq = maxSeq,
             Count = count,
         })).AsTask();
+    }
 
     public void Stop() => _connection.Cancel();
 
@@ -193,6 +201,9 @@ public sealed class ImClient : IAsyncDisposable
                 break;
 
             case Command.MESSAGE_PULL_OLD:
+                var pulled = PullOldResponse.Parser.ParseFrom(downstream.PayloadData);
+                _logger.LogDebug("Pull returned {Count} message(s)", pulled.Messages.Count);
+                foreach (var message in pulled.Messages) Raise(message);
                 foreach (var message in PullOldResponse.Parser.ParseFrom(downstream.PayloadData).Messages)
                     Raise(message);
                 break;
@@ -247,7 +258,7 @@ public sealed class ImClient : IAsyncDisposable
 
             try
             {
-                await SendPullOldAsync(targetId).ConfigureAwait(false);
+                await SendPullOldAsync(targetId, session.MaxSeqId).ConfigureAwait(false);
             }
             catch (Exception ex)
             {
