@@ -46,7 +46,8 @@ public sealed class ImClientTests
         Assert.Equal(Command.REGISTER, first.Command);
         Assert.NotNull(header.TokenInfo);
         Assert.Equal("ACFUN_APP", header.Kpn);
-        Assert.Equal(13, header.AppId);
+        // The captured web client registers with appId 0, and the server keys the session list on the identity.
+        Assert.Equal(0, header.AppId);
 
         // After register the client asks for config and the session list.
         Assert.True(transport.Sent.Count >= 3, $"expected config and session requests, sent {transport.Sent.Count}");
