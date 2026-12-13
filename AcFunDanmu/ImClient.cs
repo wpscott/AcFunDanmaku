@@ -81,6 +81,9 @@ public sealed class ImClient : IAsyncDisposable
     /// <summary>Whether to request history for the first few sessions once the session list arrives.</summary>
     public bool BackfillOnConnect { get; init; } = true;
 
+    /// <summary>Conversation ids to pull as soon as the socket registers, regardless of the session list.</summary>
+    public long[] PullOnConnect { get; init; } = [];
+
     /// <summary>
     /// Connects, registers, and dispatches until the socket closes or <paramref name="cancellationToken"/> fires.
     /// </summary>
@@ -160,6 +163,8 @@ public sealed class ImClient : IAsyncDisposable
 
                 await SendClientConfigGetAsync().ConfigureAwait(false);
                 await SendSessionListAsync().ConfigureAwait(false);
+
+                foreach (var target in PullOnConnect) await SendPullOldAsync(target).ConfigureAwait(false);
                 break;
 
             case Command.CLIENT_CONFIG_GET:

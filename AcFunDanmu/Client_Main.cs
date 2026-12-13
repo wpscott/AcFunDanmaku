@@ -82,7 +82,12 @@ namespace AcFunDanmu
             _securityKey = securityKey;
             _isSignIn = true;
 
-            Logger.LogInformation("Signed in by QR code as {UserId}", _userId);
+            // Visitor uids are 16 digits starting 1000000. A visitor token cannot own a mailbox, so the
+            // session list comes back empty even though register succeeds.
+            if (_userId >= 1_000_000_000_000_000)
+                Logger.LogWarning("QR login returned a visitor identity (uid {UserId}): the cookies were not accepted, so the mailbox is empty", _userId);
+            else
+                Logger.LogInformation("Signed in by QR code as {UserId}", _userId);
 
             return CreatePrivateMessageIdentity();
         }

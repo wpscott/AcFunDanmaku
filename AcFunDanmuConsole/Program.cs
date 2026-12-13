@@ -36,7 +36,12 @@ internal class Program
     {
         // Usage: AcFunDanmuConsole <userId> [im]     live danmaku, optionally with the private-message socket
         //        AcFunDanmuConsole --qr             sign in by QR code, then open the private-message socket
-        if (args.Length > 0 && args[0] == "--qr") return RunQrLoginAsync(args.Length > 1 ? args[1] : "qr.png");
+        if (args.Length > 0 && args[0] == "--qr")
+        {
+            var imagePath = args.Length > 1 ? args[1] : "qr.png";
+            var targets = args.Length > 2 && long.TryParse(args[2], out var target) ? new[] { target } : [];
+            return RunQrLoginAsync(imagePath, targets);
+        }
 
         if (args.Length == 0 || !long.TryParse(args[0], out var id)) return Task.CompletedTask;
 
@@ -95,7 +100,7 @@ internal class Program
     /// This writes the code out as a PNG because a terminal cannot render it reliably, then blocks until a phone
     /// scans and confirms, or the code expires.
     /// </remarks>
-    private static async Task RunQrLoginAsync(string imagePath)
+    private static async Task RunQrLoginAsync(string imagePath, long[] pullTargets)
     {
         using var loggerFactory = new LoggerFactory().AddSerilog();
         await using var client = new Client(loggerFactory.CreateLogger<Client>());
@@ -117,7 +122,7 @@ internal class Program
             return;
         }
 
-        await using var im = new ImClient(identity, loggerFactory.CreateLogger<ImClient>());
+        await using var im = new ImClient(identity, loggerFactory.CreateLogger<ImClient>()) { PullOnConnect = pullTargets };
 
         Subscribe(im);
 
