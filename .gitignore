@@ -353,3 +353,12 @@ MigrationBackup/
 .ionide/
 
 AcFunOBS/config.json
+
+# Captured HTTP traffic (HAR) — contains live session tokens and private messages. Never commit it.
+*.har
+
+# Captured WebSocket log next to the HAR above.
+AcFunDanmu/ws.json
+
+# Vendored third-party client bundles kept for protocol research only.
+AcFunDanmu/protos/*.js

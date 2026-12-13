@@ -1,0 +1,10 @@
+<Project>
+
+  <!-- Shared across every project so the settings cannot drift apart again. -->
+  <PropertyGroup>
+    <LangVersion>Latest</LangVersion>
+    <Deterministic>true</Deterministic>
+    <ContinuousIntegrationBuild Condition="'$(CI)' == 'true'">true</ContinuousIntegrationBuild>
+  </PropertyGroup>
+
+</Project>
