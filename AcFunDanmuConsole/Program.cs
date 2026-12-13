@@ -38,7 +38,7 @@ internal class Program
     private static Task Start(string[] args)
     {
         // Usage: AcFunDanmuConsole <userId> [im]     live danmaku, optionally with the private-message socket
-        //        AcFunDanmuConsole --qr [png] [uid] sign in (saved login first, QR fallback), then open PM
+        //        AcFunDanmuConsole --qr [png] [uid] sign in, then print the mailbox grouped by sender
         //        AcFunDanmuConsole --logout          delete the saved login
         if (args.Length > 0 && args[0] == "--logout") { LoginStore.Clear(); Log.Information("Saved login cleared"); return Task.CompletedTask; }
 
@@ -47,7 +47,9 @@ internal class Program
             var positional = args.Skip(1).Where(arg => !arg.StartsWith("--", StringComparison.Ordinal)).ToArray();
             var imagePath = positional.Length > 0 ? positional[0] : "qr.png";
             var targets = positional.Length > 1 && long.TryParse(positional[1], out var target) ? new[] { target } : [];
-            return RunPrivateMessageAsync(imagePath, targets, args.Contains("--group"));
+
+            // Grouped output is the default; --stream keeps the socket open and prints messages as they arrive.
+            return RunPrivateMessageAsync(imagePath, targets, args.Contains("--stream"));
         }
 
         if (args.Length == 0 || !long.TryParse(args[0], out var id)) return Task.CompletedTask;
@@ -100,7 +102,7 @@ internal class Program
     /// This checks the saved cookies by exchanging them for an app token; rejected cookies yield a visitor token,
     /// which cannot own a mailbox. It writes the code to a PNG because a terminal cannot render it reliably.
     /// </remarks>
-    private static async Task RunPrivateMessageAsync(string imagePath, long[] pullTargets, bool group = false)
+    private static async Task RunPrivateMessageAsync(string imagePath, long[] pullTargets, bool stream = false)
     {
         using var loggerFactory = new LoggerFactory().AddSerilog();
         await using var client = new Client(loggerFactory.CreateLogger<Client>());
@@ -131,7 +133,7 @@ internal class Program
 
         await using var im = new ImClient(identity, loggerFactory.CreateLogger<ImClient>()) { PullOnConnect = pullTargets };
 
-        if (group)
+        if (!stream)
         {
             await RunGroupedAsync(im, identity.UserId).ConfigureAwait(false);
             return;
