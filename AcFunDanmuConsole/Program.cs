@@ -101,7 +101,11 @@ internal class Program
         var identity = await client.LoginWithQrCodeAsync(challenge =>
         {
             File.WriteAllBytes(imagePath, challenge.ToPngBytes());
-            Log.Information("Scan {Path} with the AcFun app before {ExpiresAt:HH:mm:ss}",
+
+            var modules = QrCodeImage.ExtractModules(QrCodeImage.DecodePng(challenge.ToPngBytes()));
+            Console.WriteLine(QrCodeImage.ToConsoleText(modules, useAnsi: !Console.IsOutputRedirected));
+
+            Log.Information("Scan the code above, or {Path}, before {ExpiresAt:HH:mm:ss}",
                 Path.GetFullPath(imagePath), challenge.ExpiresAt);
         });
 
