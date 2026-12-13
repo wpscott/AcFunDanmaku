@@ -403,7 +403,7 @@ namespace AcFunDanmu {
         public const int IFieldNumber = 9;
         private ulong i_;
         /// <summary>
-        /// Unnamed in every artifact.
+        /// No schema names this field.
         /// </summary>
         [global::System.Diagnostics.DebuggerNonUserCodeAttribute]
         [global::System.CodeDom.Compiler.GeneratedCode("protoc", null)]
