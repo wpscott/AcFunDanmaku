@@ -206,8 +206,6 @@ public sealed class ImClient : IAsyncDisposable
                 var pulled = PullOldResponse.Parser.ParseFrom(downstream.PayloadData);
                 _logger.LogDebug("Pull returned {Count} message(s)", pulled.Messages.Count);
                 foreach (var message in pulled.Messages) Raise(message);
-                foreach (var message in PullOldResponse.Parser.ParseFrom(downstream.PayloadData).Messages)
-                    Raise(message);
                 break;
 
             case ImEnums.PUSH_MESSAGE:
