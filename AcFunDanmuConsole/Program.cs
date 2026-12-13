@@ -6,8 +6,11 @@ using CloudText = AcFunDanmu.Im.Cloud.Message.Text;
 using Microsoft.Extensions.Logging;
 using Serilog;
 using System;
+using System.Collections.Concurrent;
 using System.Collections.Generic;
+using System.Globalization;
 using System.IO;
+using System.Linq;
 using System.Threading;
 using System.Threading.Tasks;
 using Timer = System.Timers.Timer;
@@ -41,9 +44,10 @@ internal class Program
 
         if (args.Length > 0 && args[0] == "--qr")
         {
-            var imagePath = args.Length > 1 ? args[1] : "qr.png";
-            var targets = args.Length > 2 && long.TryParse(args[2], out var target) ? new[] { target } : [];
-            return RunPrivateMessageAsync(imagePath, targets);
+            var positional = args.Skip(1).Where(arg => !arg.StartsWith("--", StringComparison.Ordinal)).ToArray();
+            var imagePath = positional.Length > 0 ? positional[0] : "qr.png";
+            var targets = positional.Length > 1 && long.TryParse(positional[1], out var target) ? new[] { target } : [];
+            return RunPrivateMessageAsync(imagePath, targets, args.Contains("--group"));
         }
 
         if (args.Length == 0 || !long.TryParse(args[0], out var id)) return Task.CompletedTask;
@@ -96,7 +100,7 @@ internal class Program
     /// This checks the saved cookies by exchanging them for an app token; rejected cookies yield a visitor token,
     /// which cannot own a mailbox. It writes the code to a PNG because a terminal cannot render it reliably.
     /// </remarks>
-    private static async Task RunPrivateMessageAsync(string imagePath, long[] pullTargets)
+    private static async Task RunPrivateMessageAsync(string imagePath, long[] pullTargets, bool group = false)
     {
         using var loggerFactory = new LoggerFactory().AddSerilog();
         await using var client = new Client(loggerFactory.CreateLogger<Client>());
@@ -127,16 +131,22 @@ internal class Program
 
         await using var im = new ImClient(identity, loggerFactory.CreateLogger<ImClient>()) { PullOnConnect = pullTargets };
 
-        Subscribe(im);
+        if (group)
+        {
+            await RunGroupedAsync(im, identity.UserId).ConfigureAwait(false);
+            return;
+        }
+
+        Subscribe(im, identity.UserId);
 
         await im.RunAsync();
     }
 
-    private static void Subscribe(ImClient im)
+    private static void Subscribe(ImClient im, long selfUid)
     {
         im.MessageReceived += (_, message) =>
-            Log.Information("IM {TargetId} {Type}: {Body}", message.TargetId, message.ContentType,
-                Describe(message));
+            Log.Information("IM {Time} {Sender} -> {TargetId} {Type}: {Body}", FormatTime(message.TimestampMs),
+                SenderLabel(message.FromUid, selfUid), message.TargetId, message.ContentType, Body(message));
 
         im.UnknownContentType += (_, message) =>
             Log.Information("IM {TargetId} unknown contentType {RawContentType}: {Length} bytes", message.TargetId,
@@ -145,12 +155,61 @@ internal class Program
         im.PushUnhandled += (_, push) => Log.Debug("IM unhandled push {Command}", push.Command);
     }
 
-    private static string Describe(ImMessage message) => message.ContentType switch
+    /// <summary>The conversation a message belongs to: the other party, since pulled messages carry no target id.</summary>
+    private static long ConversationOf(ImMessage message, long selfUid) =>
+        message.FromUid == selfUid ? message.ToUid : message.FromUid != 0 ? message.FromUid : message.TargetId;
+
+    private static string FormatTime(long timestampMs) =>
+        DateTimeOffset.FromUnixTimeMilliseconds(timestampMs).ToLocalTime().ToString("HH:mm:ss");
+
+    private static string SenderLabel(long fromUid, long selfUid) =>
+        fromUid == selfUid ? "me" : fromUid == 0 ? "?" : fromUid.ToString(CultureInfo.InvariantCulture);
+
+    private static string Body(ImMessage message) => message.ContentType switch
     {
         ImcMessageType.Text => CloudText.Parser.ParseFrom(message.Content).Text_,
         null => $"unknown contentType {message.RawContentType}",
         _ => $"<{message.ContentType}, {message.Content.Length} bytes>",
     };
+    private static async Task RunGroupedAsync(ImClient im, long selfUid)
+    {
+        var collected = new ConcurrentDictionary<long, ConcurrentDictionary<long, List<ImMessage>>>();
+
+        im.MessageReceived += (_, message) =>
+        {
+            var bySender = collected.GetOrAdd(ConversationOf(message, selfUid),
+                _ => new ConcurrentDictionary<long, List<ImMessage>>());
+            var list = bySender.GetOrAdd(message.FromUid, _ => new List<ImMessage>());
+            lock (list) list.Add(message);
+        };
+
+        im.UnknownContentType += (_, message) =>
+            Log.Information("IM unknown contentType {RawContentType}", message.RawContentType);
+
+        im.PushUnhandled += (_, push) => Log.Debug("IM unhandled push {Command}", push.Command);
+
+        _ = im.RunAsync();
+
+        // The backfill answers within a second or two; wait for it to settle before printing one block.
+        await Task.Delay(TimeSpan.FromSeconds(10)).ConfigureAwait(false);
+
+        foreach (var (conversation, bySender) in
+                 collected.OrderByDescending(pair => pair.Value.Sum(sender => sender.Value.Count)))
+        {
+            var total = bySender.Sum(sender => sender.Value.Count);
+            Console.WriteLine($"\n=== conversation {conversation}: {total} message(s) ===");
+
+            foreach (var (fromUid, list) in bySender.OrderBy(pair => pair.Key))
+            {
+                Console.WriteLine($"  [{SenderLabel(fromUid, selfUid)}] {list.Count} message(s)");
+
+                foreach (var message in list.OrderBy(m => m.TimestampMs))
+                    Console.WriteLine($"    {FormatTime(message.TimestampMs)}  {Body(message)}");
+            }
+        }
+    }
+
+
     private static async Task RunPrivateMessageSocketAsync(Client client, ILogger<ImClient> logger)
     {
         for (var attempt = 0; attempt < 60; attempt++)
@@ -160,7 +219,7 @@ internal class Program
             {
                 await using var im = new ImClient(identity, logger);
 
-                Subscribe(im);
+                Subscribe(im, identity.UserId);
 
                 using var cts = new CancellationTokenSource(TimeSpan.FromSeconds(30));
                 try

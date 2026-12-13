@@ -17,6 +17,8 @@ namespace AcFunDanmu;
 public sealed record ImMessage(
     long SeqId,
     long TargetId,
+    long FromUid,
+    long ToUid,
     long TimestampMs,
     ImcMessageType? ContentType,
     int RawContentType,
@@ -276,9 +278,9 @@ public sealed class ImClient : IAsyncDisposable
         // Placeholders are structural, not content; counting them as messages would inflate every total.
         if (contentType == ImcMessageType.PlaceHolder) return;
 
-        var envelope = new ImMessage(message.SeqId, message.TargetId, message.TimestampMs, contentType, rawType,
-            message.Title, message.Content);
-
+        var envelope = new ImMessage(message.SeqId, message.TargetId, message.FromUser?.Uid ?? 0,
+            message.ToUser?.Uid ?? 0, message.TimestampMs, contentType, rawType, message.Title,
+            message.Content);
         MessageReceived?.Invoke(this, envelope);
 
         if (!known)
