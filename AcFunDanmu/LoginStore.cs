@@ -51,14 +51,18 @@ public static class LoginStore
         }
     }
 
-    /// <summary>Writes the cookies and the account id, creating the directory when needed.</summary>
-    public static void Save(CookieContainer cookies, long userId, string? path = null)
+    /// <summary>
+    /// Writes the cookies and the account id, creating the directory when needed.
+    /// </summary>
+    /// <returns>
+    /// False when the store cannot write the file, which happens when the folder denies access or carries an integrity
+    /// label the process cannot write through. A failed save still leaves a usable session, so it never throws.
+    /// </returns>
+    public static bool Save(CookieContainer cookies, long userId, string? path = null)
     {
         ArgumentNullException.ThrowIfNull(cookies);
 
         var file = path ?? DefaultPath;
-        Directory.CreateDirectory(Path.GetDirectoryName(file)!);
-
         var stored = new StoredLogin
         {
             UserId = userId,
@@ -66,7 +70,17 @@ public static class LoginStore
             Cookies = cookies.GetAllCookies().Select(ToStored).ToList(),
         };
 
-        File.WriteAllBytes(file, JsonSerializer.SerializeToUtf8Bytes(stored, ClientModelsContext.Default.StoredLogin));
+        try
+        {
+            Directory.CreateDirectory(Path.GetDirectoryName(file)!);
+            File.WriteAllBytes(file,
+                JsonSerializer.SerializeToUtf8Bytes(stored, ClientModelsContext.Default.StoredLogin));
+            return true;
+        }
+        catch (Exception ex) when (ex is UnauthorizedAccessException or IOException or NotSupportedException)
+        {
+            return false;
+        }
     }
 
     /// <summary>Deletes the saved login. Missing files are not an error.</summary>

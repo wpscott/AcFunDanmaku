@@ -18,6 +18,16 @@ public sealed class LoginStoreTests
         Path.Combine(AppContext.BaseDirectory, "login-store-tests", $"acfun-login-{Guid.NewGuid():N}.json");
 
     [Fact]
+    public void SaveReportsFailureInsteadOfThrowing()
+    {
+        var blocker = Path.Combine(AppContext.BaseDirectory, "login-store-tests", $"blocker-{Guid.NewGuid():N}");
+        Directory.CreateDirectory(Path.GetDirectoryName(blocker)!);
+        File.WriteAllText(blocker, "a file blocks the directory");
+
+        // The parent is a file, so the store cannot create the directory.
+        Assert.False(LoginStore.Save(new CookieContainer(), 1, Path.Combine(blocker, "login.json")));
+    }
+    [Fact]
     public void DefaultPathHonoursTheOverride()
     {
         var original = Environment.GetEnvironmentVariable("ACFUN_LOGIN_PATH");
@@ -49,7 +59,7 @@ public sealed class LoginStoreTests
             });
             cookies.Add(new Cookie("acfun.midground.api_st", "st-value", "/", ".acfun.cn"));
 
-            LoginStore.Save(cookies, 74736158, path);
+            Assert.True(LoginStore.Save(cookies, 74736158, path));
             var loaded = LoginStore.Load(path);
 
             Assert.NotNull(loaded);
@@ -118,7 +128,7 @@ public sealed class LoginStoreTests
         var cookies = new CookieContainer();
         cookies.Add(new Cookie("a", "b", "/", ".acfun.cn"));
 
-        LoginStore.Save(cookies, 1, path);
+        Assert.True(LoginStore.Save(cookies, 1, path));
         Assert.True(File.Exists(path));
 
         LoginStore.Clear(path);

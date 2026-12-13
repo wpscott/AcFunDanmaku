@@ -56,7 +56,9 @@ namespace AcFunDanmu
             var token = await FetchMidgroundTokenAsync(cancellationToken);
             if (token is null || !ApplyToken(token)) return null;
 
-            LoginStore.Save(CookieContainer, token.UserId);
+            if (!LoginStore.Save(CookieContainer, token.UserId))
+                Logger.LogWarning("Could not write the login to {Path}; the QR code is needed again next run",
+                    LoginStore.DefaultPath);
             LogSignIn("QR code", token.UserId);
 
             return CreatePrivateMessageIdentity();
