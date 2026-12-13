@@ -1,6 +1,8 @@
 using AcFunDanmu;
 using AcFunDanmu.Enums;
 using Google.Protobuf;
+using ImcMessageType = AcFunDanmu.Im.Cloud.Message.ImcMessageType;
+using CloudText = AcFunDanmu.Im.Cloud.Message.Text;
 using Microsoft.Extensions.Logging;
 using Serilog;
 using System;
@@ -117,19 +119,30 @@ internal class Program
 
         await using var im = new ImClient(identity, loggerFactory.CreateLogger<ImClient>());
 
-        im.MessageReceived += (_, message) =>
-            Log.Information("IM {ContentType} from {TargetId}: {Title}", message.ContentType, message.TargetId,
-                message.Title);
-
-        im.UnknownContentType += (_, message) =>
-            Log.Information("IM unknown contentType {RawContentType} from {TargetId}", message.RawContentType,
-                message.TargetId);
-
-        im.PushUnhandled += (_, push) => Log.Debug("IM unhandled push {Command}", push.Command);
+        Subscribe(im);
 
         await im.RunAsync();
     }
 
+    private static void Subscribe(ImClient im)
+    {
+        im.MessageReceived += (_, message) =>
+            Log.Information("IM {TargetId} {Type}: {Body}", message.TargetId, message.ContentType,
+                Describe(message));
+
+        im.UnknownContentType += (_, message) =>
+            Log.Information("IM {TargetId} unknown contentType {RawContentType}: {Length} bytes", message.TargetId,
+                message.RawContentType, message.Content.Length);
+
+        im.PushUnhandled += (_, push) => Log.Debug("IM unhandled push {Command}", push.Command);
+    }
+
+    private static string Describe(ImMessage message) => message.ContentType switch
+    {
+        ImcMessageType.Text => CloudText.Parser.ParseFrom(message.Content).Text_,
+        null => $"unknown contentType {message.RawContentType}",
+        _ => $"<{message.ContentType}, {message.Content.Length} bytes>",
+    };
     private static async Task RunPrivateMessageSocketAsync(Client client, ILogger<ImClient> logger)
     {
         for (var attempt = 0; attempt < 60; attempt++)
@@ -139,15 +152,7 @@ internal class Program
             {
                 await using var im = new ImClient(identity, logger);
 
-                im.MessageReceived += (_, message) =>
-                    Log.Information("IM {ContentType} from {TargetId}: {Title}", message.ContentType,
-                        message.TargetId, message.Title);
-
-                im.UnknownContentType += (_, message) =>
-                    Log.Information("IM unknown contentType {RawContentType} from {TargetId}", message.RawContentType,
-                        message.TargetId);
-
-                im.PushUnhandled += (_, push) => Log.Debug("IM unhandled push {Command}", push.Command);
+                Subscribe(im);
 
                 using var cts = new CancellationTokenSource(TimeSpan.FromSeconds(30));
                 try

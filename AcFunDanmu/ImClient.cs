@@ -207,8 +207,8 @@ public sealed class ImClient : IAsyncDisposable
 
         foreach (var session in response.Sessions)
         {
-            _logger.LogDebug("Conversation {UserId}, max seq {MaxSeq}, unread {Unread}", session.Target?.Uid ?? 0,
-                session.MaxSeqId, session.UnreadMsgCount);
+            _logger.LogInformation("Conversation {TargetId}: {Unread} unread, max seq {MaxSeq}",
+                session.Target?.Uid ?? 0, session.UnreadMsgCount, session.MaxSeqId);
         }
     }
 
