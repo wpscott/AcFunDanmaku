@@ -108,18 +108,3 @@ GET https://api-new.app.acfun.cn/rest/app/notify/load?type={category}&pCursor={c
 7. 单个分类失败（401/网络/JSON）触发 `Failed`，其余分类继续。
 8. 事件 `NotifyBatch(NotifyCategory, TotalCount, Items)`，每个分类每轮最多一次。
 9. `Redact` 为 true 时，发布前对条目调用 `NotifyItem.Redacted()`，事件不再携带发送者身份。
-
-## 与 clock/r 的关系
-
-`/rest/app/clock/r` 返回聚合计数，但需要 app 登录的 `access_token`；用网页 cookie、`<sid>_st`、`<sid>.at` 或 `ssecurity` 得到的结果都是空的 `{"result":0}`。`notify/load` 每页自带 `totalCount`，因此实现不使用 clock/r。
-
-## 网页投桃（对照）
-
-UP 主页的“去鼓励”走支付 SDK：
-
-```
-GET  /rest/pc-direct/pay/reward/resource/cardInfo?resourceId={uid}&resourceType=5&position=
-POST /rest/pc-direct/pay/reward/resource      { resourceId, resourceType, cardId }
-```
-
-`resourceType` 5 表示用户；注册礼物分档 10/66/233/520 个桃。App 对应 `/rest/app/pay/reward/resource` 与 `/cardInfo`。接收方的通知即上表的类型 10、18。
