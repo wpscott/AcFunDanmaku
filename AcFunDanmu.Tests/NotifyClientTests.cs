@@ -42,6 +42,26 @@ public class NotifyClientTests
     }
 
     [Fact]
+    public async Task ParsesSegmentedContent()
+    {
+        const string banana = """
+            {"result":0,"totalCount":5,"customNotifies":[{"version":1,"content":{
+              "notifyId":700,"notifyType":3,"timestamp":1500,"userId":42,"userName":"alice",
+              "contentData":[{"type":0,"content":"alice"},{"type":1,"href":"/v/ac1","content":"a video"},
+                             {"type":0,"content":"threw you bananas"}]}}]}
+            """;
+        var handler = new StubHandler(banana);
+        using var http = new HttpClient(handler);
+        using var client = new NotifyClient(http);
+
+        var page = await client.GetPageAsync(NotifyCategory.Gift, cancellationToken: TestContext.Current.CancellationToken);
+
+        var item = Assert.Single(page.Items);
+        Assert.Equal("alice a video threw you bananas", item.Text);
+        Assert.Equal(3, item.NotifyType);
+    }
+
+    [Fact]
     public async Task ParsesTheOldShape()
     {
         var handler = new StubHandler(OldPage);

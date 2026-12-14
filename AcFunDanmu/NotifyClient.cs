@@ -151,6 +151,21 @@ public sealed class NotifyClient : IDisposable
             if (string.IsNullOrEmpty(text)) text = Text(ext, "replyCommentContent");
         }
 
+        // Banana and other display-type items carry their text as segments instead of extData.
+        if (string.IsNullOrEmpty(text) && content.TryGetProperty("contentData", out var segments) &&
+            segments.ValueKind == JsonValueKind.Array)
+        {
+            var parts = new List<string>();
+
+            foreach (var segment in segments.EnumerateArray())
+            {
+                var part = Text(segment, "content");
+                if (!string.IsNullOrEmpty(part)) parts.Add(part);
+            }
+
+            text = string.Join(" ", parts);
+        }
+
         items.Add(new NotifyItem(
             Number(content, "notifyId"),
             (int)Number(content, "notifyType"),
