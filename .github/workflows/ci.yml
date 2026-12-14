@@ -33,7 +33,7 @@ jobs:
         shell: pwsh
         run: |
           $output = & dotnet run --project ./AcFunDanmu.Tests/AcFunDanmu.Tests.csproj -c Release 2>&1
-          $output | Select-String -Pattern 'Total:' | Select-Object -First 1
+          $output | ForEach-Object { Write-Host $_ }
           $text = $output -join "`n"
           if ($text -match 'Failed:\s*[1-9]') { throw 'tests failed' }
           if ($text -notmatch 'Failed:\s*0') { throw 'test summary does not report Failed: 0' }
