@@ -6,7 +6,7 @@
 
 *[Im.proto](https://github.com/wpscott/AcFunDanmaku/blob/e8aaeea0598210ec641bfc0b31ce808a582dacf6/AcFunDanmu/protos/im.basic/Im.proto)为主站WebSocket，主要负责私信、推送之类的。*
 
-模块文档：[私信socket](docs/private-messages.md)、[用户信息](docs/user-cards.md)、[通知与角标](docs/notifications.md)。
+模块文档：[私信socket](https://github.com/wpscott/AcFunDanmaku/blob/master/AcFunDanmu/docs/private-messages.md)、[用户信息](https://github.com/wpscott/AcFunDanmaku/blob/master/AcFunDanmu/docs/user-cards.md)、[通知与角标](https://github.com/wpscott/AcFunDanmaku/blob/master/AcFunDanmu/docs/notifications.md)。
 
 **当前传输方式为WebSocket（klink）**，实现见`WebSocketTransport`
 
