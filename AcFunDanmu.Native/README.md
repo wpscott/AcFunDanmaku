@@ -14,6 +14,42 @@ dotnet publish AcFunDanmu.Native -c Release -r win-x64 -o artifacts/native/win-x
 
 登录信息复用 `%LOCALAPPDATA%\AcFunDanmaku\login.json`；首次使用先运行 `AcFunDanmuConsole --qr`。
 
+## 示例程序
+
+`examples/native_client.cpp` 使用 C++20，并链接发布目录里的导入库：Windows 用 `AcFunDanmu.Native.lib` 链接 `AcFunDanmu.Native.dll`，Linux 直接链接 `libAcFunDanmu.Native.so`。CMake 会把运行时库复制到可执行文件旁边。
+
+先发布原生库：
+
+```powershell
+dotnet publish AcFunDanmu.Native -c Release -r win-x64 -o artifacts/native/win-x64
+```
+
+再构建示例：
+
+```powershell
+cmake -S AcFunDanmu.Native/examples -B build/example -DACFUNDANMU_NATIVE_DIR=artifacts/native/win-x64
+cmake --build build/example --config Release
+```
+
+Linux 把 `win-x64` 换成 `linux-x64`，其余相同；CMake 会把 `.so` 放到可执行文件旁并设置 `$ORIGIN`。Windows 需要 Visual Studio 开发者命令行，或直接用 Visual Studio 打开 `AcFunDanmu.Native/examples` 目录。产物是 `build/example/Release/example.exe` 或 `build/example/example`。
+
+也可以直接调用编译器：
+
+```powershell
+cl /std:c++20 /EHsc /I artifacts\native\win-x64 AcFunDanmu.Native\examples\native_client.cpp /Fe:example.exe artifacts\native\win-x64\AcFunDanmu.Native.lib
+g++ -std=c++20 -I artifacts/native/linux-x64 AcFunDanmu.Native/examples/native_client.cpp -o example artifacts/native/linux-x64/libAcFunDanmu.Native.so -Wl,-rpath,'$ORIGIN'
+```
+
+Linux 产物如果带 `lib` 前缀就直接写文件名，否则改成实际的名字。
+
+运行（参数可选：配置 JSON 或 `@文件`）：
+
+```powershell
+example.exe @config.json
+```
+
+按 Ctrl+C 停止。运行时 `AcFunDanmu.Native.dll`/`.so` 必须和可执行文件同目录，CMake 构建已自动复制。CI 的 `native` job 生成 win-x64/linux-x64 产物，Windows 产物包含 `.lib`。
+
 ## 配置
 
 `acfun_client_create` 接受可选的 UTF-8 JSON，传 `NULL` 使用默认值：

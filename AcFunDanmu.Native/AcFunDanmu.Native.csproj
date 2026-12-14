@@ -13,9 +13,13 @@
     <ProjectReference Include="..\AcFunDanmu\AcFunDanmu.csproj" />
   </ItemGroup>
   <ItemGroup>
-    <None Include="include\acfundanmu.h">
+    <None Update="include\acfundanmu.h">
+      <Link>acfundanmu.h</Link>
       <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
       <CopyToPublishDirectory>PreserveNewest</CopyToPublishDirectory>
     </None>
   </ItemGroup>
+  <Target Name="CopyImportLibrary" AfterTargets="Publish" Condition="Exists('$(OutDir)native\$(AssemblyName).lib')">
+    <Copy SourceFiles="$(OutDir)native\$(AssemblyName).lib" DestinationFolder="$(PublishDir)" />
+  </Target>
 </Project>
