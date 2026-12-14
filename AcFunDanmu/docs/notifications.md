@@ -93,8 +93,8 @@ GET https://api-new.app.acfun.cn/rest/app/notify/load?type={category}&pCursor={c
 | 23 AT | `message_at_comment_text` | 在评论中提到了你 |
 | 36 DYNAMIC_AT | `message_at_dynamic_text` | 在动态中提到了你 |
 
-- **投蕉**：类型 3、12（直播结束时另有 30）。
-- **投桃**：类型 10（稿件）与 18（个人主页），币种名在 `giftId`，数量在 `giftCount`。
+- 投蕉：类型 3、12（直播结束时另有 30）。
+- 投桃：类型 10（稿件）与 18（个人主页），币种名在 `giftId`，数量在 `giftCount`。
 - 匿名输出（`--anonymous` 或 `--anonymous-category`）按上表去掉发送者和占位符，例如“赞了你的作品”“在评论中提到了你”。
 
 ## 轮询流程（BadgePoller）

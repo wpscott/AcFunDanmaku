@@ -4,7 +4,7 @@
 
 [Source](https://ali-imgs.acfun.cn/kos/nlav10360/static/js/3.867c7c46.js)
 
-*[Im.proto](https://github.com/wpscott/AcFunDanmaku/blob/e8aaeea0598210ec641bfc0b31ce808a582dacf6/AcFunDanmu/protos/im.basic/Im.proto)为主站WebSocket，主要负责私信、推送之类的。*
+*[Im.proto](https://github.com/wpscott/AcFunDanmaku/blob/e8aaeea0598210ec641bfc0b31ce808a582dacf6/AcFunDanmu/protos/im.basic/Im.proto)为主站WebSocket，主要负责私信与推送。*
 
 模块文档：[私信socket](https://github.com/wpscott/AcFunDanmaku/blob/master/AcFunDanmu/docs/private-messages.md)、[用户信息](https://github.com/wpscott/AcFunDanmaku/blob/master/AcFunDanmu/docs/user-cards.md)、[通知与角标](https://github.com/wpscott/AcFunDanmaku/blob/master/AcFunDanmu/docs/notifications.md)。
 

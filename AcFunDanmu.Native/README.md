@@ -115,7 +115,7 @@ acfun_client_destroy(client);
 
 ## 并发约定
 
-- `acfun_client_next_event` 可以阻塞；多个线程可同时调用，队列锁保证每个事件只交给一个调用者，线程之间的分发顺序不保证。
+- `acfun_client_next_event` 可以阻塞；多个线程可同时调用，队列锁保证每个事件只交给一个调用者，库不保证线程之间的分发顺序。
 - 生产者（直播 socket、私信 socket、通知轮询）只入队，不等待宿主，所以慢消费者不会卡住网络读取。
 - `danmaku` 队列满时丢弃最旧事件；`im`、`notify`、`status` 队列优先且不丢弃。
 - `acfun_client_stop` 唤醒阻塞的读取并停止监控；读取端先取完剩余事件，再返回 0。
