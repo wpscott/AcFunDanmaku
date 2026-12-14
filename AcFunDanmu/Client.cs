@@ -270,7 +270,10 @@ namespace AcFunDanmu
         /// its own <c>kpn</c> and a socket of its own. Returning null before a successful initialisation avoids a
         /// second login round trip and a second chance to get the token handling wrong.
         /// </remarks>
-        public LinkIdentity? CreatePrivateMessageIdentity()
+        /// <summary>The container the login writes into, for HTTP helpers that need the same session.</summary>
+    public CookieContainer Cookies => CookieContainer;
+
+    public LinkIdentity? CreatePrivateMessageIdentity()
         {
             if (_userId <= 0 || string.IsNullOrEmpty(_serviceToken) || _securityKey == null) return null;
 

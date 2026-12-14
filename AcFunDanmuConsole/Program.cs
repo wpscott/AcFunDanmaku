@@ -68,7 +68,10 @@ internal class Program
         var loggerFactory = new LoggerFactory().AddSerilog();
         Client client = new(loggerFactory.CreateLogger<Client>());
 
-        client.Handler += HandleSignal; // Use your own signal handler
+        using var cards = new UserCardClient(client.Cookies, loggerFactory.CreateLogger<UserCardClient>());
+        var directory = new UserDirectory(cards);
+
+        client.Handler += (sender, messageType, payload) => HandleSignal(sender, messageType, payload, directory);
         client.OnEnd += () =>
         {
             if (retry < 3)
@@ -93,7 +96,7 @@ internal class Program
 
         _ = client.StartAsync(id);
 
-        if (args.Length > 1) _ = RunPrivateMessageSocketAsync(client, loggerFactory.CreateLogger<ImClient>());
+        if (args.Length > 1) _ = RunPrivateMessageSocketAsync(client, loggerFactory.CreateLogger<ImClient>(), directory);
 
         ewh.WaitOne();
 
@@ -123,8 +126,7 @@ internal class Program
 
         using var cards = new UserCardClient(identity.Cookies, loggerFactory.CreateLogger<UserCardClient>());
 
-        // This lookup sends every session peer in one request.
-        var peers = new ConcurrentDictionary<long, UserCard>();
+        var directory = new UserDirectory(cards);
         await using var im = new ImClient(identity, loggerFactory.CreateLogger<ImClient>())
         {
             PullOnConnect = pullTargets,
@@ -139,7 +141,7 @@ internal class Program
 
         if (!stream && backfill)
         {
-            await RunGroupedAsync(im, identity.UserId, anonymous, cards).ConfigureAwait(false);
+            await RunGroupedAsync(im, identity.UserId, anonymous, directory).ConfigureAwait(false);
             return;
         }
 
@@ -159,7 +161,7 @@ internal class Program
             {
                 var ids = sessions.Select(session => session.Target?.Uid ?? 0).Where(id => id > 0).ToArray();
 
-                foreach (var (id, card) in cards.GetAsync(ids).GetAwaiter().GetResult()) peers[id] = card;
+                directory.ResolveAsync(ids).GetAwaiter().GetResult();
             }
             catch (HttpRequestException)
             {
@@ -167,7 +169,7 @@ internal class Program
             }
         };
 
-        Subscribe(im, identity.UserId, anonymous, peers);
+        Subscribe(im, identity.UserId, anonymous, directory);
 
         await im.RunAsync();
     }
@@ -186,8 +188,7 @@ internal class Program
         }
     }
 
-    private static void Subscribe(ImClient im, long selfUid, bool anonymous = false,
-        IReadOnlyDictionary<long, UserCard>? names = null)
+    private static void Subscribe(ImClient im, long selfUid, bool anonymous = false, UserDirectory? directory = null)
     {
         im.MessageReceived += (_, message) =>
         {
@@ -199,7 +200,7 @@ internal class Program
             }
 
             Log.Information("IM {Time} {Sender} -> {TargetId} {Type}: {Body}", FormatTime(message.TimestampMs),
-                SenderLabel(message.FromUid, selfUid, names), message.TargetId, message.ContentType, Body(message));
+                SenderLabel(message.FromUid, selfUid, directory), message.TargetId, message.ContentType, Body(message));
         };
 
         im.UnknownContentType += (_, message) =>
@@ -258,13 +259,12 @@ internal class Program
     private static string FormatTime(long timestampMs) =>
         DateTimeOffset.FromUnixTimeMilliseconds(timestampMs).ToLocalTime().ToString("yyyy-MM-dd HH:mm:ss");
 
-    private static string Label(long uid, IReadOnlyDictionary<long, UserCard> names) =>
-        names.TryGetValue(uid, out var card) && !string.IsNullOrEmpty(card.Name) ? card.Name : uid.ToString();
+    private static string Label(long uid, UserDirectory? directory) =>
+        directory is not null && directory.TryGet(uid, out var profile) ? profile.Name : uid.ToString();
 
-    private static string SenderLabel(long fromUid, long selfUid,
-        IReadOnlyDictionary<long, UserCard>? names = null) =>
+    private static string SenderLabel(long fromUid, long selfUid, UserDirectory? directory = null) =>
         fromUid == selfUid ? "me"
-        : names is not null && names.TryGetValue(fromUid, out var card) && !string.IsNullOrEmpty(card.Name) ? card.Name
+        : directory is not null && directory.TryGet(fromUid, out var profile) ? profile.Name
         : fromUid == 0 ? "?" : fromUid.ToString(CultureInfo.InvariantCulture);
 
     private static string Body(ImMessage message) => message.ContentType switch
@@ -276,7 +276,7 @@ internal class Program
         _ => $"<{message.ContentType}, {message.Content.Length} bytes>",
     };
     private static async Task RunGroupedAsync(ImClient im, long selfUid, bool anonymous = false,
-        UserCardClient? cards = null)
+        UserDirectory? directory = null)
     {
         var collected = new ConcurrentDictionary<long, ConcurrentDictionary<long, List<ImMessage>>>();
 
@@ -298,24 +298,24 @@ internal class Program
         // The backfill answers within a second or two; wait for it to settle before printing one block.
         await Task.Delay(TimeSpan.FromSeconds(10)).ConfigureAwait(false);
 
-        var names = anonymous || cards is null
-            ? new Dictionary<long, UserCard>()
-            : await cards.GetAsync(collected.Values.SelectMany(senders => senders.Keys).ToArray())
+        if (!anonymous && directory is not null)
+        {
+            await directory.ResolveAsync(collected.Values.SelectMany(senders => senders.Keys).ToArray())
                 .ConfigureAwait(false);
-
+        }
         foreach (var (conversation, bySender) in
                  collected.OrderByDescending(pair => pair.Value.Max(sender => sender.Value.Max(m => m.TimestampMs))))
         {
             var total = bySender.Sum(sender => sender.Value.Count);
             Console.WriteLine(anonymous
                 ? $"\n=== anonymous: {total} message(s) ==="
-                : $"\n=== conversation {Label(conversation, names)}: {total} message(s) ===");
+                : $"\n=== conversation {Label(conversation, directory)}: {total} message(s) ===");
 
             foreach (var (fromUid, list) in bySender.OrderBy(pair => pair.Value.Min(m => m.TimestampMs)))
             {
                 Console.WriteLine(anonymous
                     ? $"  [hidden] {list.Count} message(s)"
-                    : $"  [{SenderLabel(fromUid, selfUid, names)}] {list.Count} message(s)");
+                    : $"  [{SenderLabel(fromUid, selfUid, directory)}] {list.Count} message(s)");
 
                 foreach (var message in list.OrderBy(m => m.TimestampMs).ThenBy(m => m.SeqId))
                     Console.WriteLine(anonymous
@@ -335,7 +335,8 @@ internal class Program
     }
 
 
-    private static async Task RunPrivateMessageSocketAsync(Client client, ILogger<ImClient> logger)
+    private static async Task RunPrivateMessageSocketAsync(Client client, ILogger<ImClient> logger,
+        UserDirectory directory)
     {
         var identity = await ResolveLoginAsync(client, "qr.png", allowQr: false);
 
@@ -354,7 +355,7 @@ internal class Program
 
         await using var im = new ImClient(identity, logger);
 
-        Subscribe(im, identity.UserId);
+        Subscribe(im, identity.UserId, false, directory);
 
         using var cts = new CancellationTokenSource(TimeSpan.FromSeconds(30));
         try
@@ -398,7 +399,8 @@ internal class Program
         return identity;
     }
 
-    private static void HandleSignal(Client sender, string messageType, ByteString payload)
+    private static void HandleSignal(Client sender, string messageType, ByteString payload,
+        UserDirectory directory)
     {
         switch (messageType)
         {
@@ -413,6 +415,7 @@ internal class Program
                             foreach (var pl in item.Payload)
                             {
                                 var comment = CommonActionSignalComment.Parser.ParseFrom(pl);
+                                directory.Remember(comment.UserInfo.UserId, comment.UserInfo.Nickname);
                                 Log.Information("{0} - {1}({2}): {3}", comment.SendTimeMs,
                                     comment.UserInfo.Nickname, comment.UserInfo.UserId, comment.Content);
                             }
@@ -422,6 +425,7 @@ internal class Program
                             foreach (var pl in item.Payload)
                             {
                                 var like = CommonActionSignalLike.Parser.ParseFrom(pl);
+                                directory.Remember(like.UserInfo.UserId, like.UserInfo.Nickname);
                                 Log.Information("{0} - {1}({2}) liked", like.SendTimeMs, like.UserInfo.Nickname,
                                     like.UserInfo.UserId);
                             }
@@ -431,6 +435,7 @@ internal class Program
                             foreach (var pl in item.Payload)
                             {
                                 var enter = CommonActionSignalUserEnterRoom.Parser.ParseFrom(pl);
+                                directory.Remember(enter.UserInfo.UserId, enter.UserInfo.Nickname);
                                 Log.Information("{0} - {1}({2}) entered", enter.SendTimeMs, enter.UserInfo.Nickname,
                                     enter.UserInfo.UserId);
                             }
@@ -440,6 +445,7 @@ internal class Program
                             foreach (var pl in item.Payload)
                             {
                                 var follower = CommonActionSignalUserFollowAuthor.Parser.ParseFrom(pl);
+                                directory.Remember(follower.UserInfo.UserId, follower.UserInfo.Nickname);
                                 Log.Information("{0} - {1}({2}) followed", follower.SendTimeMs,
                                     follower.UserInfo.Nickname, follower.UserInfo.UserId);
                             }
