@@ -44,6 +44,10 @@ public sealed class BadgePoller : IAsyncDisposable
             : new Dictionary<NotifyCategory, BadgeWatermark>(store.Load());
     }
 
+    /// <summary>When set, published items carry no sender identity.</summary>
+    /// <remarks>Use this to log or forward notifications without exposing who triggered them.</remarks>
+    public bool Redact { get; init; }
+
     /// <summary>Raised once per category per pass that finds new items.</summary>
     public event Action<NotifyBatch>? Changed;
 
@@ -142,7 +146,9 @@ public sealed class BadgePoller : IAsyncDisposable
             _logger.LogInformation("Notifications {Category}: {Count} new of {Total}", category, fresh.Length,
                 page.TotalCount);
 
-            Notify(Changed, new NotifyBatch(category, page.TotalCount, fresh));
+            var published = Redact ? fresh.Select(item => item.Redacted()).ToArray() : fresh;
+
+            Notify(Changed, new NotifyBatch(category, page.TotalCount, published));
         }
         catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
         {

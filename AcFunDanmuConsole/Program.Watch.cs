@@ -93,7 +93,10 @@ internal partial class Program
     {
         using var notify = new NotifyClient(identity, loggerFactory.CreateLogger<NotifyClient>());
         await using var poller = new BadgePoller(notify, new BadgeStateStore(),
-            logger: loggerFactory.CreateLogger<BadgePoller>());
+            logger: loggerFactory.CreateLogger<BadgePoller>())
+        {
+            Redact = anonymous,
+        };
 
         poller.Changed += batch => PrintNotifications(batch, anonymous);
         poller.Failed += (category, error) => Log.Warning(error, "The notification monitor could not read {Category}", category);

@@ -67,6 +67,30 @@ public class BadgePollerTests
     }
 
     [Fact]
+    public async Task RedactedPollerHidesSenders()
+    {
+        var handler = new RoutingHandler(Page(notifyId: 100, total: 1), Page(notifyId: 101, total: 2));
+        using var http = new HttpClient(handler);
+        using var client = new NotifyClient(http);
+        var poller = new BadgePoller(client, categories: [NotifyCategory.Like], interval: TimeSpan.FromMinutes(10))
+        {
+            Redact = true,
+        };
+        var batches = new List<NotifyBatch>();
+        poller.Changed += batches.Add;
+
+        await poller.PollOnceAsync(TestContext.Current.CancellationToken);
+        await poller.PollOnceAsync(TestContext.Current.CancellationToken);
+
+        var batch = Assert.Single(batches);
+        var item = Assert.Single(batch.Items);
+        Assert.Equal(101, item.NotifyId);
+        Assert.Equal(0, item.UserId);
+        Assert.Equal(string.Empty, item.UserName);
+        Assert.Equal(string.Empty, item.Avatar);
+        await poller.DisposeAsync();
+    }
+    [Fact]
     public async Task PollsCategoriesConcurrently()
     {
         var handler = new SlowHandler(TimeSpan.FromMilliseconds(80));
