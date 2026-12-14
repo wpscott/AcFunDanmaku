@@ -114,19 +114,50 @@ internal partial class Program
 
     private static void PrintNotifications(NotifyBatch batch, bool anonymous)
     {
-        if (anonymous)
-        {
-            Log.Information("NOTIFY {Category}: {Count} new, {Total} total", batch.Category, batch.Items.Count,
-                batch.TotalCount);
-            return;
-        }
-
         foreach (var item in batch.Items)
         {
-            Log.Information("NOTIFY {Category} {Time} {Sender}: {Text}", batch.Category, FormatTime(item.Timestamp),
-                string.IsNullOrEmpty(item.UserName) ? item.UserId.ToString() : item.UserName, item.Text);
+            if (anonymous)
+            {
+                Log.Information("NOTIFY {Category} {Time} {Action}", batch.Category, FormatTime(item.Timestamp),
+                    Describe(item.NotifyType));
+                continue;
+            }
+
+            var action = string.IsNullOrEmpty(item.Text) ? Describe(item.NotifyType) : item.Text;
+
+            Log.Information("NOTIFY {Category} {Time} {Sender}: {Action}", batch.Category, FormatTime(item.Timestamp),
+                string.IsNullOrEmpty(item.UserName) ? item.UserId.ToString() : item.UserName, action);
         }
     }
+
+    /// <summary>Plain action wording for anonymous output; the sender stays out of the line.</summary>
+    private static string Describe(int notifyType) => notifyType switch
+    {
+        1 => "someone liked your comment",
+        2 => "someone replied to your comment",
+        3 => "someone threw bananas at your work",
+        4 => "someone added your work to a collection",
+        5 => "a fan reminder",
+        8 => "someone liked your moment comment",
+        9 => "someone commented on your moment",
+        10 => "you received a reward",
+        11 => "a first recharge gift",
+        12 => "someone threw bananas at your moment",
+        14 => "someone liked your work",
+        15 => "someone liked your bangumi comment",
+        16 => "someone commented on your bangumi",
+        18 => "someone encouraged you",
+        23 => "someone mentioned you",
+        26 => "a live permission notice",
+        30 => "bananas arrived after your live",
+        36 => "someone mentioned you in a moment",
+        37 => "someone praised your moment",
+        48 => "someone praised your danmaku",
+        59 or 60 => "a vote notice",
+        61 => "someone reposted your moment",
+        93 => "someone reacted to your moment",
+        _ => "you received a notification",
+    };
 
     private static async Task WatchAsync(string name, Func<CancellationToken, Task> monitor,
         CancellationToken cancellationToken)

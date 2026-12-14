@@ -43,7 +43,17 @@ public sealed record NotifyItem(
     int ResourceType,
     string Text,
     int GiftCount = 0,
-    string GiftId = "");
+    string GiftId = "")
+{
+    /// <summary>A copy that keeps the type, time and wording but drops the sender identity.</summary>
+    /// <remarks>Text still describes the action, so a caller can print "someone liked …" without the name.</remarks>
+    public NotifyItem Redacted() => this with
+    {
+        UserId = 0,
+        UserName = string.Empty,
+        Avatar = string.Empty,
+    };
+}
 
 /// <summary>One page of a category, with the total the badge would show.</summary>
 public sealed record NotifyPage(int TotalCount, string? Cursor, IReadOnlyList<NotifyItem> Items);

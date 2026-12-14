@@ -42,6 +42,22 @@ public class NotifyClientTests
     }
 
     [Fact]
+    public void RedactedDropsTheSenderAndKeepsTheAction()
+    {
+        var item = new NotifyItem(1, 3, 1000, 42, "alice", "https://example.test/a.png", 7, 10,
+            "threw you bananas", 10, "peach");
+
+        var redacted = item.Redacted();
+
+        Assert.Equal(0, redacted.UserId);
+        Assert.Equal(string.Empty, redacted.UserName);
+        Assert.Equal(string.Empty, redacted.Avatar);
+        Assert.Equal(3, redacted.NotifyType);
+        Assert.Equal(1000, redacted.Timestamp);
+        Assert.Equal("threw you bananas", redacted.Text);
+    }
+
+    [Fact]
     public async Task ParsesSegmentedContent()
     {
         const string banana = """
