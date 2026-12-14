@@ -2,6 +2,7 @@ using AcFunDanmu;
 using AcFunDanmu.Enums;
 using Google.Protobuf;
 using ImcMessageType = AcFunDanmu.Im.Cloud.Message.ImcMessageType;
+using CloudCustom = AcFunDanmu.Im.Cloud.Message.Custom;
 using CloudText = AcFunDanmu.Im.Cloud.Message.Text;
 using Microsoft.Extensions.Logging;
 using Serilog;
@@ -11,6 +12,7 @@ using System.Collections.Generic;
 using System.Globalization;
 using System.IO;
 using System.Linq;
+using System.Text.Json;
 using System.Threading;
 using System.Threading.Tasks;
 using Timer = System.Timers.Timer;
@@ -50,7 +52,7 @@ internal class Program
 
             // Grouped output is the default; --stream keeps the socket open and prints messages as they arrive.
             return RunPrivateMessageAsync(imagePath, targets, args.Contains("--stream"), args.Contains("--backfill"),
-                args.Contains("--anonymous"));
+                args.Contains("--anonymous"), args.Contains("--categories"));
         }
 
         if (args.Length == 0 || !long.TryParse(args[0], out var id)) return Task.CompletedTask;
@@ -104,7 +106,7 @@ internal class Program
     /// which cannot own a mailbox. It writes the code to a PNG because a terminal cannot render it reliably.
     /// </remarks>
     private static async Task RunPrivateMessageAsync(string imagePath, long[] pullTargets, bool stream = false,
-        bool backfill = false, bool anonymous = false)
+        bool backfill = false, bool anonymous = false, bool categories = false)
     {
         using var loggerFactory = new LoggerFactory().AddSerilog();
         await using var client = new Client(loggerFactory.CreateLogger<Client>());
@@ -139,6 +141,12 @@ internal class Program
             BackfillOnConnect = backfill,
         };
 
+        if (categories)
+        {
+            await ProbeCategoriesAsync(im).ConfigureAwait(false);
+            return;
+        }
+
         if (!stream && backfill)
         {
             await RunGroupedAsync(im, identity.UserId, anonymous).ConfigureAwait(false);
@@ -156,6 +164,20 @@ internal class Program
         Subscribe(im, identity.UserId, anonymous);
 
         await im.RunAsync();
+    }
+
+    private static async Task ProbeCategoriesAsync(ImClient im)
+    {
+        _ = im.RunAsync();
+
+        await Task.Delay(TimeSpan.FromSeconds(6)).ConfigureAwait(false);
+
+        for (var category = 1; category <= 5; category++)
+        {
+            Log.Information("Asking for session category {Category}", category);
+            await im.SendSessionListAsync(categoryId: category).ConfigureAwait(false);
+            await Task.Delay(TimeSpan.FromSeconds(2)).ConfigureAwait(false);
+        }
     }
 
     private static void Subscribe(ImClient im, long selfUid, bool anonymous = false)
@@ -184,6 +206,48 @@ internal class Program
     private static long ConversationOf(ImMessage message, long selfUid) =>
         message.FromUid == selfUid ? message.ToUid : message.FromUid != 0 ? message.FromUid : message.TargetId;
 
+    /// <summary>Content type the server uses for a JSON card with a prologue and resource list.</summary>
+    private const int ResourceCardContentType = 10001;
+
+    private static string CustomText(ByteString content)
+    {
+        try
+        {
+            return CloudCustom.Parser.ParseFrom(content).Payload;
+        }
+        catch (InvalidProtocolBufferException)
+        {
+            return Preview(content);
+        }
+    }
+
+    private static string ResourceCard(ByteString content)
+    {
+        try
+        {
+            using var document = JsonDocument.Parse(content.ToByteArray());
+            var root = document.RootElement;
+
+            var prologue = root.TryGetProperty("prologue", out var text) ? text.GetString() : null;
+            var resources = root.TryGetProperty("resourceBody", out var body) && body.ValueKind == JsonValueKind.Array
+                ? body.GetArrayLength()
+                : 0;
+
+            return $"[resource card] {prologue} ({resources} resource(s))";
+        }
+        catch (JsonException)
+        {
+            return $"unparsed resource card: {Preview(content)}";
+        }
+    }
+
+    private static string Preview(ByteString content)
+    {
+        var text = System.Text.Encoding.UTF8.GetString(content.Span[..Math.Min(160, content.Length)]);
+        var escaped = string.Concat(text.Select(c => char.IsControl(c) ? '.' : c));
+        return $"[{content.Length} bytes] {escaped}";
+    }
+
     private static string FormatTime(long timestampMs) =>
         DateTimeOffset.FromUnixTimeMilliseconds(timestampMs).ToLocalTime().ToString("yyyy-MM-dd HH:mm:ss");
 
@@ -193,7 +257,9 @@ internal class Program
     private static string Body(ImMessage message) => message.ContentType switch
     {
         ImcMessageType.Text => CloudText.Parser.ParseFrom(message.Content).Text_.ReplaceLineEndings(" "),
-        null => $"unknown contentType {message.RawContentType}",
+        ImcMessageType.Custom => CustomText(message.Content),
+        null when message.RawContentType == ResourceCardContentType => ResourceCard(message.Content),
+        null => $"unknown contentType {message.RawContentType}: {Preview(message.Content)}",
         _ => $"<{message.ContentType}, {message.Content.Length} bytes>",
     };
     private static async Task RunGroupedAsync(ImClient im, long selfUid, bool anonymous = false)

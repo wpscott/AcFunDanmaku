@@ -273,9 +273,9 @@ public sealed class ImClient : IAsyncDisposable
             new ClientConfigGetRequest { Version = 1 })).AsTask();
 
     /// <summary>Requests the conversation list.</summary>
-    public Task SendSessionListAsync(SyncCookie? syncCookie = null) =>
+    public Task SendSessionListAsync(SyncCookie? syncCookie = null, int categoryId = 0) =>
         _connection.SendAsync(_connection.Encode(Command.MESSAGE_SESSION,
-            new SessionListRequest { SyncCookie = syncCookie })).AsTask();
+            new SessionListRequest { SyncCookie = syncCookie, CategoryId = categoryId })).AsTask();
     /// <summary>Requests history for one conversation.</summary>
     /// <param name="targetId">The conversation's user id, from <see cref="SessionListResponse"/>.</param>
     /// <param name="maxSeq">Sequence to read back from; 0 asks the server for the newest window.</param>
@@ -316,7 +316,6 @@ public sealed class ImClient : IAsyncDisposable
                 await SendClientConfigGetAsync().ConfigureAwait(false);
                 await SendSessionListAsync().ConfigureAwait(false);
 
-                foreach (var target in PullOnConnect) await SendPullOldAsync(target).ConfigureAwait(false);
                 break;
 
             case Command.CLIENT_CONFIG_GET:
@@ -340,6 +339,13 @@ public sealed class ImClient : IAsyncDisposable
                 }
 
                 await BackfillAsync(downstream).ConfigureAwait(false);
+
+                // Explicit targets arrive before the session list, so this loop reads their cursor from the list.
+                foreach (var target in PullOnConnect)
+                {
+                    var known = sessions.Sessions.FirstOrDefault(s => (s.Target?.Uid ?? 0) == target);
+                    await SendPullOldAsync(target, known?.MaxSeqId ?? 0).ConfigureAwait(false);
+                }
                 break;
 
             case Command.MESSAGE_PULL_OLD:
@@ -387,8 +393,10 @@ public sealed class ImClient : IAsyncDisposable
 
         foreach (var session in response.Sessions)
         {
-            _logger.LogInformation("Conversation {TargetId}: {Unread} unread, max seq {MaxSeq}",
-                session.Target?.Uid ?? 0, session.UnreadMsgCount, session.MaxSeqId);
+            _logger.LogInformation("SESSION uid={Uid} cat={Category} targetType={TargetType} accountType={AccountType} unread={Unread} latest={LatestType}/{LatestTitle}",
+                session.Target?.Uid ?? 0, session.CategoryId, session.ChatTargetType, session.AccountType,
+                session.UnreadMsgCount, session.LatestMessage.Count > 0 ? session.LatestMessage[0].ContentType : -1,
+                session.LatestMessage.Count > 0 ? session.LatestMessage[0].Title : "");
         }
     }
 
