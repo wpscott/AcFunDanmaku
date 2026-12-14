@@ -78,15 +78,24 @@ GET https://api-new.app.acfun.cn/rest/app/notify/load?type={category}&pCursor={c
 
 ## 模板（来自资源字符串）
 
-| 类型 | 文案 |
-|---|---|
-| 3 BANANA | 给你的%s%s投了%d根香蕉，能在香蕉商城兑换哦。 |
-| 12 BANANA_MOMENT | 给你的动态投了%d根香蕉，能在香蕉商城兑换商品哦。 |
-| 10 REWARD | 给你的%s%s投了%d个%s，可在客户端我的钱包查看收益。 |
-| 18 USER_REWARD | 访问了你的个人主页，并投了%d个%s表示鼓励，可在客户端钱包查看收益 |
+| 类型 | 资源 | 文案 |
+|---|---|---|
+| 1 COMMENT_LIKE | `message_remind_like_text` | 赞了你的评论 |
+| 2 COMMENT | `message_remind_comment_text` | 评论了你的稿件 |
+| 3 BANANA | `message_content_gift_notify_banana_text` | 给你的%s%s投了%d根香蕉，能在香蕉商城兑换哦。 |
+| 4 COLLECTION | `message_content_notify_collection_text` | 有人收藏了你的%s稿件%s |
+| 5 FANS_REMIND | `message_content_notify_fans_follow_text` | %s 关注了你，%s |
+| 9 COMMENT_MOMENT | `message_remind_comment_moment_text` | 评论了你的动态 |
+| 10 REWARD | `message_content_gift_notify_reward_text` | 给你的%s%s投了%d个%s，可在客户端我的钱包查看收益。 |
+| 12 BANANA_MOMENT | `message_content_gift_notify_banana_moment_text` | 给你的动态投了%d根香蕉，能在香蕉商城兑换商品哦。 |
+| 14 LIKE | `message_remind_like_center_text` | 赞了你的%s |
+| 18 USER_REWARD | `message_content_gift_user_notify_reward_text` | 访问了你的个人主页，并投了%d个%s表示鼓励，可在客户端钱包查看收益 |
+| 23 AT | `message_at_comment_text` | 在评论中提到了你 |
+| 36 DYNAMIC_AT | `message_at_dynamic_text` | 在动态中提到了你 |
 
 - **投蕉**：类型 3、12（直播结束时另有 30）。
 - **投桃**：类型 10（稿件）与 18（个人主页），币种名在 `giftId`，数量在 `giftCount`。
+- 匿名输出（`--anonymous` 或 `--anonymous-category`）按上表去掉发送者和占位符，例如“赞了你的作品”“在评论中提到了你”。
 
 ## 轮询流程（BadgePoller）
 
