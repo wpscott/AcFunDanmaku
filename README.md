@@ -29,6 +29,8 @@ client.Start(主播ID);
 - `NotifyClient` / `BadgePoller`：按分类轮询评论、赞、@、礼物、系统通知和动态赞，发现新条目后发布事件；香蕉和投桃等奖励通知会带上数量和币种
 - `LoginStore`：保存并复用网页登陆得到的cookie
 
+详细协议与数据结构：[私信socket](AcFunDanmu/docs/private-messages.md)、[用户信息](AcFunDanmu/docs/user-cards.md)、[通知与角标](AcFunDanmu/docs/notifications.md)。
+
 ## AcFunDanmuConsole
 使用AcFunDanmu的控制台AcFun直播弹幕输出工具。
 ### 使用方式
