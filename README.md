@@ -33,6 +33,9 @@ client.Start(主播ID);
 
 详细协议与数据结构：[私信socket](AcFunDanmu/docs/private-messages.md)、[用户信息](AcFunDanmu/docs/user-cards.md)、[通知与角标](AcFunDanmu/docs/notifications.md)。
 
+## AcFunDanmu.Native
+导出 C ABI 的 NativeAOT 共享库，供 C++、OBS 插件等非 .NET 宿主集成；事件以 JSON 队列输出。构建与用法见[说明](AcFunDanmu.Native/README.md)。
+
 ## AcFunDanmuConsole
 使用AcFunDanmu的控制台AcFun直播弹幕输出工具。
 ### 使用方式
