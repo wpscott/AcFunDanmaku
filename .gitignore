@@ -365,3 +365,6 @@ AcFunDanmu/protos/*.js
 
 # QR login image: it carries a live login token
 qr.png
+
+# Build helper scripts
+/tools/
