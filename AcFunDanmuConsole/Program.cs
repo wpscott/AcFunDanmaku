@@ -190,13 +190,19 @@ internal class Program
 
     private static void Subscribe(ImClient im, long selfUid, bool anonymous = false, UserDirectory? directory = null)
     {
-        im.MessageReceived += (_, message) =>
+        im.MessageReceived += (sender, message) =>
         {
             if (anonymous)
             {
                 Log.Information("IM {Time} received a private message ({Type})", FormatTime(message.TimestampMs),
                     message.ContentType);
                 return;
+            }
+
+            // The directory resolves a sender the session list did not name, then caches it.
+            if (directory is not null && message.FromUid > 0 && !directory.TryGet(message.FromUid, out _))
+            {
+                directory.ResolveAsync([message.FromUid]).GetAwaiter().GetResult();
             }
 
             Log.Information("IM {Time} {Sender} -> {TargetId} {Type}: {Body}", FormatTime(message.TimestampMs),
@@ -209,7 +215,6 @@ internal class Program
 
         im.PushUnhandled += (_, push) => Log.Debug("IM unhandled push {Command}", push.Command);
     }
-
     /// <summary>The conversation a message belongs to: the other party, since pulled messages carry no target id.</summary>
     private static long ConversationOf(ImMessage message, long selfUid) =>
         message.FromUid == selfUid ? message.ToUid : message.FromUid != 0 ? message.FromUid : message.TargetId;
@@ -280,7 +285,7 @@ internal class Program
     {
         var collected = new ConcurrentDictionary<long, ConcurrentDictionary<long, List<ImMessage>>>();
 
-        im.MessageReceived += (_, message) =>
+        im.MessageReceived += (sender, message) =>
         {
             var bySender = collected.GetOrAdd(ConversationOf(message, selfUid),
                 _ => new ConcurrentDictionary<long, List<ImMessage>>());
