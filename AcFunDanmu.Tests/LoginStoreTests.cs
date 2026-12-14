@@ -136,4 +136,71 @@ public sealed class LoginStoreTests
 
         LoginStore.Clear(path); // clearing twice is not an error
     }
+    [Fact]
+    public void SkipsWritingUnchangedCookies()
+    {
+        var path = TempPath();
+        try
+        {
+            var cookies = new CookieContainer();
+            cookies.Add(new Cookie("acPasstoken", "one", "/", ".acfun.cn") { Secure = true });
+
+            Assert.True(LoginStore.Save(cookies, 7, path));
+            var first = File.ReadAllBytes(path);
+
+            Assert.True(LoginStore.Save(cookies, 7, path));
+
+            Assert.Equal(first, File.ReadAllBytes(path));
+        }
+        finally
+        {
+            LoginStore.Clear(path);
+        }
+    }
+
+    [Fact]
+    public void WritesWhenACookieValueChanges()
+    {
+        var path = TempPath();
+        try
+        {
+            var first = new CookieContainer();
+            first.Add(new Cookie("acPasstoken", "one", "/", ".acfun.cn"));
+            Assert.True(LoginStore.Save(first, 7, path));
+
+            var second = new CookieContainer();
+            second.Add(new Cookie("acPasstoken", "two", "/", ".acfun.cn"));
+            Assert.True(LoginStore.Save(second, 7, path));
+
+            var stored = LoginStore.Load(path);
+            Assert.NotNull(stored);
+            Assert.Equal("two", Assert.Single(stored!.Cookies).Value);
+        }
+        finally
+        {
+            LoginStore.Clear(path);
+        }
+    }
+
+    [Fact]
+    public void SortsCookiesBeforeWriting()
+    {
+        var path = TempPath();
+        try
+        {
+            var cookies = new CookieContainer();
+            cookies.Add(new Cookie("b", "2", "/", ".acfun.cn"));
+            cookies.Add(new Cookie("a", "1", "/", ".acfun.cn"));
+
+            Assert.True(LoginStore.Save(cookies, 7, path));
+
+            var stored = LoginStore.Load(path);
+            Assert.NotNull(stored);
+            Assert.Equal(["a", "b"], stored!.Cookies.Select(cookie => cookie.Name));
+        }
+        finally
+        {
+            LoginStore.Clear(path);
+        }
+    }
 }

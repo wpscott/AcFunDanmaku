@@ -87,6 +87,9 @@ namespace AcFunDanmu
             }
 
             LogSignIn("saved cookies", token.UserId);
+
+            if (!LoginStore.Save(CookieContainer, token.UserId))
+                Logger.LogWarning("Could not update the saved login at {Path}", LoginStore.DefaultPath);
             return CreatePrivateMessageIdentity();
         }
 

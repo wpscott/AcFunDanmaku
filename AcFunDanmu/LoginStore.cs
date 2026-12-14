@@ -58,6 +58,7 @@ public static class LoginStore
     /// False when the store cannot write the file, which happens when the folder denies access or carries an integrity
     /// label the process cannot write through. A failed save still leaves a usable session, so it never throws.
     /// </returns>
+    /// <remarks>Save skips the write when the container matches the saved cookies.</remarks>
     public static bool Save(CookieContainer cookies, long userId, string? path = null)
     {
         if (cookies is null) throw new ArgumentNullException(nameof(cookies));
@@ -67,8 +68,10 @@ public static class LoginStore
         {
             UserId = userId,
             SavedAt = DateTimeOffset.UtcNow.ToUnixTimeMilliseconds(),
-            Cookies = CookieCompat.GetAllCookies(cookies).Select(ToStored).ToList(),
+            Cookies = Normalise(CookieCompat.GetAllCookies(cookies).Select(ToStored)),
         };
+
+        if (MatchesSaved(file, stored)) return true;
 
         try
         {
@@ -81,6 +84,51 @@ public static class LoginStore
         {
             return false;
         }
+    }
+
+    private static List<StoredCookie> Normalise(IEnumerable<StoredCookie> cookies) =>
+        cookies
+            .OrderBy(cookie => cookie.Name, StringComparer.Ordinal)
+            .ThenBy(cookie => cookie.Domain, StringComparer.Ordinal)
+            .ThenBy(cookie => cookie.Path, StringComparer.Ordinal)
+            .ToList();
+
+    private static bool MatchesSaved(string file, StoredLogin current)
+    {
+        try
+        {
+            if (!File.Exists(file)) return false;
+
+            var saved = JsonSerializer.Deserialize(File.ReadAllBytes(file),
+                ClientModelsContext.Default.StoredLogin);
+
+            if (saved is null || saved.UserId != current.UserId) return false;
+
+            return Normalise(saved.Cookies).SequenceEqual(current.Cookies, StoredCookieComparer.Instance);
+        }
+        catch (Exception exception) when (exception is IOException or JsonException or UnauthorizedAccessException)
+        {
+            return false;
+        }
+    }
+
+    private sealed class StoredCookieComparer : IEqualityComparer<StoredCookie>
+    {
+        public static readonly StoredCookieComparer Instance = new();
+
+        public bool Equals(StoredCookie? left, StoredCookie? right) =>
+            left is not null && right is not null &&
+            left.Name == right.Name &&
+            left.Value == right.Value &&
+            left.Domain == right.Domain &&
+            left.Path == right.Path &&
+            left.Expires == right.Expires &&
+            left.Secure == right.Secure;
+
+        public int GetHashCode(StoredCookie cookie) =>
+            StringComparer.Ordinal.GetHashCode(cookie.Name) ^
+            StringComparer.Ordinal.GetHashCode(cookie.Domain) ^
+            StringComparer.Ordinal.GetHashCode(cookie.Path);
     }
 
     /// <summary>Deletes the saved login. Missing files are not an error.</summary>

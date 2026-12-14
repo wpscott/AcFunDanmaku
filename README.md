@@ -43,7 +43,7 @@ client.Start(主播ID);
 2. 运行`AcFunDanmuConsole.exe 用户ID（如：69065、23682490或156843）`
 3. 查看弹幕
 4. 可选：追加第二个参数`im`（如`AcFunDanmuConsole.exe 156843 im`），在弹幕socket之外再并联一个私信socket。访客账号能注册成功，但私信列表为空
-5. 二维码登陆：运行`AcFunDanmuConsole --qr [图片路径] [uid]`，程序会把登陆二维码保存为PNG（默认qr.png），扫码确认后连接私信socket。登陆信息保存到`%LOCALAPPDATA%\AcFunDanmaku\login.json`，下次运行自动复用，`--logout`删除。默认按会话和发送者分组打印最近消息后退出；`--backfill`额外拉取每个会话的历史；`--stream`保持连接逐条打印；`--anonymous`隐藏私信的全部信息，`--anonymous-level someone|content-only|sender|content`逐级放宽：`someone`只显示“someone sent a message”，`content-only`显示内容，`sender`显示发送者，`content`显示发送者和内容
+5. 二维码登陆：运行`AcFunDanmuConsole --qr [图片路径] [uid]`，程序会把登陆二维码保存为PNG（默认qr.png），扫码确认后连接私信socket。登陆信息保存到`%LOCALAPPDATA%\AcFunDanmaku\login.json`，下次运行自动复用，刷新过的 cookie 会写回该文件，`--logout`删除。默认按会话和发送者分组打印最近消息后退出；`--backfill`额外拉取每个会话的历史；`--stream`保持连接逐条打印；`--anonymous`隐藏私信的全部信息，`--anonymous-level someone|content-only|sender|content`逐级放宽：`someone`只显示“someone sent a message”，`content-only`显示内容，`sender`显示发送者，`content`显示发送者和内容
 6. 组合监听：运行`AcFunDanmuConsole --watch <房间号>`，同时运行直播弹幕、私信和通知三个监听器，按Ctrl+C结束。单个监听器失败不影响另外两个；通知监听覆盖评论、赞、@、礼物、系统通知和动态赞等分类；`--anonymous`匿名全部通知分类，`--anonymous-category comment,like,at,gift`只匿名指定分类（也支持`--anonymous=comment,like`），匿名行只描述动作（如“赞了你的作品”“在评论中提到了你”），不显示发送者
 7. 发布：运行`dotnet publish`生成NativeAOT产物。仓库不跟踪`tools/`目录，发布与体积检查脚本只在本地保留
 8. 提交前自检：`dotnet build ./AcFunDanmaku.slnx -c Release`和`-c Debug`各跑一次，再用`dotnet run --project ./AcFunDanmu.Tests/AcFunDanmu.Tests.csproj -c Release`跑测试。proto重新生成与发布体积门槛由本地`tools/`脚本检查
