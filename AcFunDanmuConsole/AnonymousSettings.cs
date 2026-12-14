@@ -1,6 +1,5 @@
 using System;
 using System.Collections.Generic;
-using System.Collections.Generic;
 using AcFunDanmu;
 
 namespace AcFunDanmuConsole;
@@ -17,11 +16,8 @@ internal enum PmAnonymousLevel
     /// <summary>"name sent a message": sender only.</summary>
     Sender = 2,
 
-    /// <summary>"name sent a message to name": sender and recipient.</summary>
-    Recipient = 3,
-
     /// <summary>"name sent content": sender and body.</summary>
-    Content = 4,
+    Content = 3,
 }
 
 /// <summary>
@@ -36,7 +32,7 @@ internal sealed record AnonymousSettings(
     IReadOnlySet<NotifyCategory> Categories)
 {
     public const string Usage =
-        "[--anonymous] [--anonymous-level someone|content-only|sender|to|content] " +
+        "[--anonymous] [--anonymous-level someone|content-only|sender|content] " +
         "[--anonymous-category comment|like|at|gift|system|announcement|moment]";
 
     /// <summary>Reads the anonymous flags; an invalid value raises <see cref="ArgumentException"/>.</summary>
@@ -83,7 +79,6 @@ internal sealed record AnonymousSettings(
         "someone" => PmAnonymousLevel.Someone,
         "content-only" or "someone-content" => PmAnonymousLevel.ContentOnly,
         "sender" => PmAnonymousLevel.Sender,
-        "recipient" or "to" => PmAnonymousLevel.Recipient,
         "content" or "full" => PmAnonymousLevel.Content,
         _ => throw new ArgumentException($"unknown anonymous level: {value}"),
     };

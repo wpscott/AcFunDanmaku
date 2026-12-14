@@ -93,11 +93,9 @@ internal partial class Program
         {
             if (anonymous is not null)
             {
-                if (anonymous is PmAnonymousLevel.Sender or PmAnonymousLevel.Recipient or PmAnonymousLevel.Content)
+                if (anonymous is PmAnonymousLevel.Sender or PmAnonymousLevel.Content)
                 {
                     lookups?.Enqueue(message.FromUid);
-
-                    if (anonymous == PmAnonymousLevel.Recipient) lookups?.Enqueue(message.ToUid);
                 }
 
                 LogAnonymousMessage(message, selfUid, anonymous.Value, directory);
@@ -123,7 +121,6 @@ internal partial class Program
     {
         var time = FormatTime(message.TimestampMs);
         var sender = SenderLabel(message.FromUid, selfUid, directory);
-        var recipient = message.ToUid == selfUid ? "me" : SenderLabel(message.ToUid, selfUid, directory);
 
         switch (level)
         {
@@ -135,9 +132,6 @@ internal partial class Program
                 break;
             case PmAnonymousLevel.Sender:
                 Log.Information("IM {Time} {Sender} sent a message", time, sender);
-                break;
-            case PmAnonymousLevel.Recipient:
-                Log.Information("IM {Time} {Sender} sent a message to {Recipient}", time, sender, recipient);
                 break;
             default:
                 Log.Information("IM {Time} {Sender} sent {Body}", time, sender, Body(message));
@@ -233,8 +227,7 @@ internal partial class Program
         await Task.Delay(TimeSpan.FromSeconds(10)).ConfigureAwait(false);
 
         var hideNames = anonymous is PmAnonymousLevel.Someone or PmAnonymousLevel.ContentOnly;
-        var hideContent = anonymous is PmAnonymousLevel.Someone or PmAnonymousLevel.Sender
-            or PmAnonymousLevel.Recipient;
+        var hideContent = anonymous is PmAnonymousLevel.Someone or PmAnonymousLevel.Sender;
 
         if (!hideNames && directory is not null)
         {
