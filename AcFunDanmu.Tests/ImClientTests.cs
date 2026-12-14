@@ -303,6 +303,30 @@ public sealed class ImClientTests
         return ClientUtils.EncodeFrame(header, downstream, SecurityKey);
     }
     [Fact]
+    public async Task BackfillsOnceAcrossReconnects()
+    {
+        var transports = new List<FakeTransport>();
+
+        await using var client = NewClient(() =>
+        {
+            var transport = new FakeTransport();
+            transport.Enqueue(BuildRegisterResponse(transport));
+            transport.Enqueue(BuildSessionList(transport, targetUid: 42, maxSeq: 7));
+            transports.Add(transport);
+            return transport;
+        }, reconnect: true, maxReconnectAttempts: 1, backfill: true);
+
+        await client.RunAsync(TestContext.Current.CancellationToken);
+
+        var pulls = transports
+            .SelectMany(transport => transport.Sent)
+            .Select(frame => ClientUtils.Decode(UpstreamPayload.Parser, frame, SecurityKey, SessionKey, out _))
+            .Count(upstream => upstream?.Command == Command.MESSAGE_PULL_OLD);
+
+        Assert.Equal(2, transports.Count);
+        Assert.Equal(1, pulls);
+    }
+    [Fact]
     public async Task DialsAgainAfterTheSocketDrops()
     {
         var transports = new List<FakeTransport>();

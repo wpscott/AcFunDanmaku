@@ -90,9 +90,12 @@ public sealed class ImClient : IAsyncDisposable
     /// <summary>Messages requested per session when backfilling.</summary>
     private const int BackfillCount = 20;
 
-    private LinkConnection _connection = null!;
+    private LinkConnection? _connection;
     private readonly Func<IDanmuTransport> _transportFactory;
+    private readonly CancellationTokenSource _lifetime = new();
     private bool _fatal;
+    private bool _backfilled;
+    private bool _disposed;
     private readonly ILogger<ImClient> _logger;
     private readonly LinkIdentity _identity;
 
@@ -181,15 +184,21 @@ public sealed class ImClient : IAsyncDisposable
     /// </summary>
     public async Task RunAsync(CancellationToken cancellationToken = default)
     {
+        using var linked = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken, _lifetime.Token);
+        var token = linked.Token;
+
         for (var attempt = 0; ; attempt++)
         {
-            _connection = new LinkConnection(_transportFactory(), _identity, _logger);
+            var connection = new LinkConnection(_transportFactory(), _identity, _logger);
+            _connection = connection;
             _fatal = false;
 
-            var outcome = await RunSessionAsync(cancellationToken).ConfigureAwait(false);
-            await _connection.DisposeAsync().ConfigureAwait(false);
+            var outcome = await RunSessionAsync(connection, token).ConfigureAwait(false);
 
-            if (outcome == SessionOutcome.Fatal || _fatal || cancellationToken.IsCancellationRequested) return;
+            _connection = null;
+            await connection.DisposeAsync().ConfigureAwait(false);
+
+            if (outcome == SessionOutcome.Fatal || _fatal || token.IsCancellationRequested) return;
             if (!Reconnect) return;
 
             if (attempt >= MaxReconnectAttempts)
@@ -200,29 +209,37 @@ public sealed class ImClient : IAsyncDisposable
 
             var delay = TimeSpan.FromMilliseconds(ReconnectDelay.TotalMilliseconds * Math.Pow(2, attempt));
             RaiseStatus(ImConnectionState.Reconnecting, $"attempt {attempt + 1} after {delay.TotalSeconds:0.#}s");
-            await Task.Delay(delay, cancellationToken).ConfigureAwait(false);
+
+            try
+            {
+                await Task.Delay(delay, token).ConfigureAwait(false);
+            }
+            catch (OperationCanceledException)
+            {
+                return;
+            }
         }
     }
 
-    private async Task<SessionOutcome> RunSessionAsync(CancellationToken cancellationToken)
+    private async Task<SessionOutcome> RunSessionAsync(LinkConnection connection, CancellationToken cancellationToken)
     {
         RaiseStatus(ImConnectionState.Connecting);
 
         try
         {
-            await _connection.OpenAsync().ConfigureAwait(false);
+            await connection.OpenAsync().ConfigureAwait(false);
 
             // The link services register directly; this protocol has no handshake command.
-            if (_connection.RequiresHandshake)
+            if (connection.RequiresHandshake)
                 throw new NotSupportedException("The private-message socket has no handshake command.");
 
-            await _connection.SendAsync(_connection.RegisterRequest()).ConfigureAwait(false);
+            await connection.SendAsync(connection.RegisterRequest()).ConfigureAwait(false);
 
             var buffer = new byte[ClientUtils.FrameHeaderLength + 256 * 1024];
 
-            while (_connection.IsOpen && !cancellationToken.IsCancellationRequested)
+            while (connection.IsOpen && !cancellationToken.IsCancellationRequested)
             {
-                var read = await _connection.ReceiveAsync(buffer).ConfigureAwait(false);
+                var read = await connection.ReceiveAsync(buffer).ConfigureAwait(false);
 
                 if (read == 0)
                 {
@@ -230,9 +247,8 @@ public sealed class ImClient : IAsyncDisposable
                     break;
                 }
 
-                byte[]? securityKey = _connection.SecurityKey;
                 var downstream = ClientUtils.Decode(DownstreamPayload.Parser, buffer.AsSpan(0, read),
-                    securityKey, _connection.SessionKey, out _);
+                    connection.SecurityKey, connection.SessionKey, out _);
 
                 if (downstream == null)
                 {
@@ -270,14 +286,15 @@ public sealed class ImClient : IAsyncDisposable
         Disconnected,
         Fatal,
     }
+
     /// <summary>Requests the service configuration. Harmless and cheap; the real client does it on connect.</summary>
     public Task SendClientConfigGetAsync() =>
-        _connection.SendAsync(_connection.Encode(Command.CLIENT_CONFIG_GET,
+        Connection.SendAsync(Connection.Encode(Command.CLIENT_CONFIG_GET,
             new ClientConfigGetRequest { Version = 1 })).AsTask();
 
     /// <summary>Requests the conversation list.</summary>
     public Task SendSessionListAsync(SyncCookie? syncCookie = null, int categoryId = 0) =>
-        _connection.SendAsync(_connection.Encode(Command.MESSAGE_SESSION,
+        Connection.SendAsync(Connection.Encode(Command.MESSAGE_SESSION,
             new SessionListRequest { SyncCookie = syncCookie, CategoryId = categoryId })).AsTask();
     /// <summary>Requests history for one conversation.</summary>
     /// <param name="targetId">The conversation's user id, from <see cref="SessionListResponse"/>.</param>
@@ -287,7 +304,7 @@ public sealed class ImClient : IAsyncDisposable
         _logger.LogDebug("Pulling conversation {TargetId} from seq {MaxSeq}, count {Count}", targetId, maxSeq,
             count);
 
-        return _connection.SendAsync(_connection.Encode(Command.MESSAGE_PULL_OLD, new PullOldRequest
+        return Connection.SendAsync(Connection.Encode(Command.MESSAGE_PULL_OLD, new PullOldRequest
         {
             Target = new User { AppId = 0, Uid = targetId },
             TargetId = targetId,
@@ -297,7 +314,10 @@ public sealed class ImClient : IAsyncDisposable
         })).AsTask();
     }
 
-    public void Stop() => _connection.Cancel();
+    public void Stop() => _connection?.Cancel();
+
+    private LinkConnection Connection =>
+        _connection ?? throw new InvalidOperationException("The private-message socket is not running.");
 
     private async Task DispatchAsync(DownstreamPayload downstream)
     {
@@ -313,7 +333,7 @@ public sealed class ImClient : IAsyncDisposable
                 }
 
                 var register = RegisterResponse.Parser.ParseFrom(downstream.PayloadData);
-                _connection.ApplyRegister(register);
+                Connection.ApplyRegister(register);
                 RaiseStatus(ImConnectionState.Registered, $"uid {UserId}");
 
                 await SendClientConfigGetAsync().ConfigureAwait(false);
@@ -341,14 +361,7 @@ public sealed class ImClient : IAsyncDisposable
                     await SendSessionListAsync(_syncCookie ?? new SyncCookie()).ConfigureAwait(false);
                 }
 
-                await BackfillAsync(downstream).ConfigureAwait(false);
-
-                // Explicit targets arrive before the session list, so this loop reads their cursor from the list.
-                foreach (var target in PullOnConnect)
-                {
-                    var known = sessions.Sessions.FirstOrDefault(s => (s.Target?.Uid ?? 0) == target);
-                    await SendPullOldAsync(target, known?.MaxSeqId ?? 0).ConfigureAwait(false);
-                }
+                await ApplyPullsAsync(sessions).ConfigureAwait(false);
                 break;
 
             case Command.MESSAGE_PULL_OLD:
@@ -412,25 +425,37 @@ public sealed class ImClient : IAsyncDisposable
         }
     }
 
-    private async Task BackfillAsync(DownstreamPayload downstream)
+    /// <summary>Issues the pulls a session list calls for: explicit targets first, then history once.</summary>
+    private async Task ApplyPullsAsync(SessionListResponse response)
     {
-        if (!BackfillOnConnect) return;
+        foreach (var target in PullOnConnect)
+        {
+            var known = response.Sessions.FirstOrDefault(session => (session.Target?.Uid ?? 0) == target);
+            await PullSafelyAsync(target, known?.MaxSeqId ?? 0).ConfigureAwait(false);
+        }
 
-        var response = SessionListResponse.Parser.ParseFrom(downstream.PayloadData);
+        if (!BackfillOnConnect || _backfilled) return;
+
+        _backfilled = true;
 
         foreach (var session in response.Sessions.Take(SessionsToBackfill))
         {
             var targetId = session.Target?.Uid ?? 0;
             if (targetId == 0) continue;
 
-            try
-            {
-                await SendPullOldAsync(targetId, session.MaxSeqId).ConfigureAwait(false);
-            }
-            catch (Exception ex)
-            {
-                _logger.LogWarning(ex, "Could not backfill conversation {UserId}", targetId);
-            }
+            await PullSafelyAsync(targetId, session.MaxSeqId).ConfigureAwait(false);
+        }
+    }
+
+    private async Task PullSafelyAsync(long targetId, long maxSeq)
+    {
+        try
+        {
+            await SendPullOldAsync(targetId, maxSeq).ConfigureAwait(false);
+        }
+        catch (Exception ex)
+        {
+            _logger.LogWarning(ex, "Could not backfill conversation {UserId}", targetId);
         }
     }
 
@@ -458,8 +483,13 @@ public sealed class ImClient : IAsyncDisposable
 
     public async ValueTask DisposeAsync()
     {
-        if (_connection is null) return;
+        if (_disposed) return;
 
-        await _connection.DisposeAsync().ConfigureAwait(false);
+        _disposed = true;
+        _lifetime.Cancel();
+
+        if (_connection is not null) await _connection.DisposeAsync().ConfigureAwait(false);
+
+        _lifetime.Dispose();
     }
 }

@@ -12,8 +12,6 @@ using System.Collections.Generic;
 using System.Globalization;
 using System.IO;
 using System.Linq;
-using System.Net;
-using System.Net.Http;
 using System.Text.Json;
 using System.Threading;
 using System.Threading.Tasks;
@@ -157,16 +155,9 @@ internal class Program
         {
             if (anonymous) return;
 
-            try
-            {
-                var ids = sessions.Select(session => session.Target?.Uid ?? 0).Where(id => id > 0).ToArray();
+            var ids = sessions.Select(session => session.Target?.Uid ?? 0).Where(id => id > 0).ToArray();
 
-                directory.ResolveAsync(ids).GetAwaiter().GetResult();
-            }
-            catch (HttpRequestException)
-            {
-                // Names stay unresolved; the id still identifies the sender.
-            }
+            directory.ResolveAsync(ids).GetAwaiter().GetResult();
         };
 
         Subscribe(im, identity.UserId, anonymous, directory);
