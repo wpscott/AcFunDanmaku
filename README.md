@@ -1,7 +1,7 @@
 # AcFunDanmaku
 AcFunDanmaku是用 C# 和 .NET 10 编写的AcFun直播弹幕工具。
 
-## AcFunDanmu 
+## AcFunDanmu
 AcFun直播弹幕解析工具。
 
 在AcFunDanmu文件夹中运行`generate.bat`或`generate.sh csharp`生成C# Protobuf文件。需安装[Google Protocol Buffers](https://github.com/protocolbuffers/protobuf/releases/tag/v25.0)。
@@ -23,6 +23,12 @@ client.Start(主播ID);
 ```
 *具体请参考[AcFunDanmuConsole](https://github.com/wpscott/AcFunDanmaku/tree/master/AcFunDanmuConsole)*
 
+### 其他能力
+- `ImClient`：私信socket，支持会话列表、按目标用户拉取历史、断线重连和连接状态事件
+- `UserCardClient` / `UserDirectory`：批量查询昵称和头像，按会话缓存，找不到的发送者在收到消息时补齐
+- `NotifyClient` / `BadgePoller`：按分类轮询评论、赞、@、礼物、系统通知和动态赞，发现新条目后发布事件；香蕉和投桃等奖励通知会带上数量和币种
+- `LoginStore`：保存并复用网页登陆得到的cookie
+
 ## AcFunDanmuConsole
 使用AcFunDanmu的控制台AcFun直播弹幕输出工具。
 ### 使用方式
@@ -30,9 +36,10 @@ client.Start(主播ID);
 2. 运行`AcFunDanmuConsole.exe 用户ID（如：69065、23682490或156843）`
 3. 查看弹幕
 4. 可选：追加第二个参数`im`（如`AcFunDanmuConsole.exe 156843 im`），在弹幕socket之外再并联一个私信socket。访客账号能注册成功，但私信列表为空
-5. 发布：运行`tools/publish.ps1`。它会定位MSVC工具链（NativeAOT需要`vswhere.exe`，缺失时脚本会自动补PATH）、删除ILCompiler生成的约38 MB pdb，并检查产物是否满足30 MB的体积门槛。直接`dotnet publish`会留下pdb，产物约47 MB
-6. 二维码登陆：运行AcFunDanmuConsole --qr [图片路径]，程序会把登陆二维码保存为PNG（默认qr.png），用AcFun客户端扫码确认后即可登陆真实账号并连接私信socket。访客账号的私信列表为空，只有登陆账号才有信箱。登陆信息会保存到`%LOCALAPPDATA%\AcFunDanmaku\login.json`，下次运行自动复用。默认按会话和发送者分组打印最近消息后退出；加上`--stream`则持续连接、逐条打印新消息
-7. 提交前自检：运行`tools/verify-all.ps1`，依次检查Release/Debug编译、测试、proto重新生成一致性、发布体积门槛，任何一项失败都会返回非0。CI执行的就是同一个脚本
+5. 二维码登陆：运行`AcFunDanmuConsole --qr [图片路径] [uid]`，程序会把登陆二维码保存为PNG（默认qr.png），扫码确认后连接私信socket。登陆信息保存到`%LOCALAPPDATA%\AcFunDanmaku\login.json`，下次运行自动复用，`--logout`删除。默认按会话和发送者分组打印最近消息后退出；`--backfill`额外拉取每个会话的历史；`--stream`保持连接逐条打印；`--anonymous`不显示发送者、内容和会话id
+6. 组合监听：运行`AcFunDanmuConsole --watch <房间号>`，同时运行直播弹幕、私信和通知三个监听器，按Ctrl+C结束。单个监听器失败不影响另外两个；通知监听覆盖评论、赞、@、礼物、系统通知和动态赞等分类
+7. 发布：运行`tools/publish.ps1`。它会定位MSVC工具链（NativeAOT需要`vswhere.exe`，缺失时脚本会自动补PATH）、删除ILCompiler生成的约38 MB pdb，并检查产物是否满足30 MB的体积门槛。直接`dotnet publish`会留下pdb，产物约47 MB
+8. 提交前自检：运行`tools/verify-all.ps1`，依次检查Release/Debug编译、测试、proto重新生成一致性、发布体积门槛，任何一项失败都会返回非0。CI执行的就是同一个脚本。proto检查要求`PROTOC`指向libprotoc 32.0（模型由该版本生成），否则会报版本不匹配
 
 # 有问题？
 1. 提交Issue
