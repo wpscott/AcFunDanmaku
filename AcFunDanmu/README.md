@@ -6,7 +6,9 @@
 
 *[Im.proto](https://github.com/wpscott/AcFunDanmaku/blob/e8aaeea0598210ec641bfc0b31ce808a582dacf6/AcFunDanmu/protos/im.basic/Im.proto)为主站WebSocket，主要负责私信、推送之类的。*
 
-**此项目已切换至TCP连接方式**，如需参考WebSocket连接方式，请查看[2.2.3版本](https://github.com/wpscott/AcFunDanmaku/tree/2.2.3)
+模块文档：[私信socket](docs/private-messages.md)、[用户信息](docs/user-cards.md)、[通知与角标](docs/notifications.md)。
+
+**当前传输方式为WebSocket（klink）**，实现见`WebSocketTransport`
 
 ## AcFun直播WebSocket/TCP数据结构
 
@@ -46,9 +48,9 @@
 
 ### 正式流程
 1. 建立连接
-    * WebSocket`[wss://klink-newproduct-ws1.kwaizt.com, wss://klink-newproduct-ws2.kwaizt.com, wss://klink-newproduct-ws3.kwaizt.com]`
+    * WebSocket`[wss://klink-newproduct-ws1.kuaishouzt.com, wss://klink-newproduct-ws2.kuaishouzt.com, wss://klink-newproduct-ws3.kuaishouzt.com]`，依次尝试
     * TCP`slink.gifshow.com:14000`
-2. （仅限TCP连接）发送[HandshakeRequest](https://github.com/wpscott/AcFunDanmaku/blob/a1da4da4f0c84e3c1b5ce50fac299b831c889685/AcFunDanmu/protos/Im/Basic/HandshakeRequest.proto#L5)，接收[HandshakeResponse](https://github.com/wpscott/AcFunDanmaku/blob/a1da4da4f0c84e3c1b5ce50fac299b831c889685/AcFunDanmu/protos/Im/Basic/HandshakeResponse.proto#L5)
+2. TCP连接需要先发送[HandshakeRequest](https://github.com/wpscott/AcFunDanmaku/blob/a1da4da4f0c84e3c1b5ce50fac299b831c889685/AcFunDanmu/protos/Im/Basic/HandshakeRequest.proto#L5)，接收[HandshakeResponse](https://github.com/wpscott/AcFunDanmaku/blob/a1da4da4f0c84e3c1b5ce50fac299b831c889685/AcFunDanmu/protos/Im/Basic/HandshakeResponse.proto#L5)
 3. 发送[RegisterRequest](https://github.com/wpscott/AcFunDanmaku/blob/e8aaeea0598210ec641bfc0b31ce808a582dacf6/AcFunDanmu/protos/im.basic/Register.proto#L13)（SeqId加1），`encryptionMode`为`KEncryptionServiceToken`，加密密钥为`acSecurity`
 4. 接收[DownStreamPayload](https://github.com/wpscott/AcFunDanmaku/blob/e8aaeea0598210ec641bfc0b31ce808a582dacf6/AcFunDanmu/protos/im.basic/DownstreamPayload.proto#L5)，根据[Command](https://github.com/wpscott/AcFunDanmaku/blob/e8aaeea0598210ec641bfc0b31ce808a582dacf6/AcFunDanmu/protos/im.basic/DownstreamPayload.proto#L6)进行对应的处理
 	- [Basic.Register](https://github.com/wpscott/AcFunDanmaku/blob/e8aaeea0598210ec641bfc0b31ce808a582dacf6/AcFunDanmu/protos/im.basic/Register.proto#L38)
