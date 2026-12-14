@@ -44,8 +44,20 @@ internal partial class Program
     {
         // Usage: AcFunDanmuConsole <userId> [im]     live danmaku, optionally with the private-message socket
         //        AcFunDanmuConsole --qr [png] [uid] sign in, then print the mailbox grouped by sender
+        //        AcFunDanmuConsole --watch <roomId>  run the live, private-message and notification monitors together
         //        AcFunDanmuConsole --logout          delete the saved login
         if (args.Length > 0 && args[0] == "--logout") { LoginStore.Clear(); Log.Information("Saved login cleared"); return Task.CompletedTask; }
+
+        if (args.Length > 0 && args[0] == "--watch")
+        {
+            if (args.Length < 2 || !long.TryParse(args[1], out var watchRoom))
+            {
+                Log.Error("Usage: AcFunDanmuConsole --watch <roomId> [--anonymous]");
+                return Task.CompletedTask;
+            }
+
+            return RunWatchAsync(watchRoom, args.Contains("--anonymous"));
+        }
 
         if (args.Length > 0 && args[0] == "--qr")
         {
