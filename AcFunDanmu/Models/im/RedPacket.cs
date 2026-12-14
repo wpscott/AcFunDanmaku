@@ -25,18 +25,19 @@ namespace AcFunDanmu.Im.Cloud.Message {
       byte[] descriptorData = global::System.Convert.FromBase64String(
           string.Concat(
             "Cg9SZWRQYWNrZXQucHJvdG8SG0FjRnVuRGFubXUuSW0uQ2xvdWQuTWVzc2Fn",
-            "ZSLYAgoJUmVkUGFja2V0EhMKC3JlZFBhY2tldElkGAEgASgJEksKDXJlZFBh",
+            "ZSLrAgoJUmVkUGFja2V0EhMKC3JlZFBhY2tldElkGAEgASgJEksKDXJlZFBh",
             "Y2tldFR5cGUYAiABKA4yNC5BY0Z1bkRhbm11LkltLkNsb3VkLk1lc3NhZ2Uu",
-            "UmVkUGFja2V0LlJlZFBhY2tldFR5cGUSDQoFZXh0cmEYAyABKAwSEwoLYXNz",
-            "aWduZWRVaWQYBCABKAMixAEKDVJlZFBhY2tldFR5cGUSGwoXVU5LTk9XTl9S",
-            "RURfUEFDS0VUX1RZUEUQABIMCghQRVJTT05BTBABEhcKE0dST1VQX1JBTkRP",
-            "TV9BTU9VTlQQAhIaChZHUk9VUF9JREVOVElDQUxfQU1PVU5UEAMSJwojR1JP",
-            "VVBfQVNTSUdORURfTUVNQkVSX1JBTkRPTV9BTU9VTlQQBBIqCiZHUk9VUF9B",
-            "U1NJR05FRF9NRU1CRVJfSURFTlRJQ0FMX0FNT1VOVBAFYgZwcm90bzM="));
+            "UmVkUGFja2V0LlJlZFBhY2tldFR5cGUSEQoJY292ZXJUZXh0GAMgASgMEhMK",
+            "C2Fzc2lnbmVkVWlkGAQgASgDEg0KBWV4dHJhGAUgASgMIsQBCg1SZWRQYWNr",
+            "ZXRUeXBlEhsKF1VOS05PV05fUkVEX1BBQ0tFVF9UWVBFEAASDAoIUEVSU09O",
+            "QUwQARIXChNHUk9VUF9SQU5ET01fQU1PVU5UEAISGgoWR1JPVVBfSURFTlRJ",
+            "Q0FMX0FNT1VOVBADEicKI0dST1VQX0FTU0lHTkVEX01FTUJFUl9SQU5ET01f",
+            "QU1PVU5UEAQSKgomR1JPVVBfQVNTSUdORURfTUVNQkVSX0lERU5USUNBTF9B",
+            "TU9VTlQQBWIGcHJvdG8z"));
       descriptor = pbr::FileDescriptor.FromGeneratedCode(descriptorData,
           new pbr::FileDescriptor[] { },
           new pbr::GeneratedClrTypeInfo(null, null, new pbr::GeneratedClrTypeInfo[] {
-            new pbr::GeneratedClrTypeInfo(typeof(global::AcFunDanmu.Im.Cloud.Message.RedPacket), global::AcFunDanmu.Im.Cloud.Message.RedPacket.Parser, new[]{ "RedPacketId", "RedPacketType", "Extra", "AssignedUid" }, null, new[]{ typeof(global::AcFunDanmu.Im.Cloud.Message.RedPacket.Types.RedPacketType) }, null, null)
+            new pbr::GeneratedClrTypeInfo(typeof(global::AcFunDanmu.Im.Cloud.Message.RedPacket), global::AcFunDanmu.Im.Cloud.Message.RedPacket.Parser, new[]{ "RedPacketId", "RedPacketType", "CoverText", "AssignedUid", "Extra" }, null, new[]{ typeof(global::AcFunDanmu.Im.Cloud.Message.RedPacket.Types.RedPacketType) }, null, null)
           }));
     }
     #endregion
@@ -80,8 +81,9 @@ namespace AcFunDanmu.Im.Cloud.Message {
     public RedPacket(RedPacket other) : this() {
       redPacketId_ = other.redPacketId_;
       redPacketType_ = other.redPacketType_;
-      extra_ = other.extra_;
+      coverText_ = other.coverText_;
       assignedUid_ = other.assignedUid_;
+      extra_ = other.extra_;
       _unknownFields = pb::UnknownFieldSet.Clone(other._unknownFields);
     }
 
@@ -115,15 +117,18 @@ namespace AcFunDanmu.Im.Cloud.Message {
       }
     }
 
-    /// <summary>Field number for the "extra" field.</summary>
-    public const int ExtraFieldNumber = 3;
-    private pb::ByteString extra_ = pb::ByteString.Empty;
+    /// <summary>Field number for the "coverText" field.</summary>
+    public const int CoverTextFieldNumber = 3;
+    private pb::ByteString coverText_ = pb::ByteString.Empty;
+    /// <summary>
+    /// Field 3 is the cover artwork and field 5 is the extra payload.
+    /// </summary>
     [global::System.Diagnostics.DebuggerNonUserCodeAttribute]
     [global::System.CodeDom.Compiler.GeneratedCode("protoc", null)]
-    public pb::ByteString Extra {
-      get { return extra_; }
+    public pb::ByteString CoverText {
+      get { return coverText_; }
       set {
-        extra_ = pb::ProtoPreconditions.CheckNotNull(value, "value");
+        coverText_ = pb::ProtoPreconditions.CheckNotNull(value, "value");
       }
     }
 
@@ -136,6 +141,18 @@ namespace AcFunDanmu.Im.Cloud.Message {
       get { return assignedUid_; }
       set {
         assignedUid_ = value;
+      }
+    }
+
+    /// <summary>Field number for the "extra" field.</summary>
+    public const int ExtraFieldNumber = 5;
+    private pb::ByteString extra_ = pb::ByteString.Empty;
+    [global::System.Diagnostics.DebuggerNonUserCodeAttribute]
+    [global::System.CodeDom.Compiler.GeneratedCode("protoc", null)]
+    public pb::ByteString Extra {
+      get { return extra_; }
+      set {
+        extra_ = pb::ProtoPreconditions.CheckNotNull(value, "value");
       }
     }
 
@@ -156,8 +173,9 @@ namespace AcFunDanmu.Im.Cloud.Message {
       }
       if (RedPacketId != other.RedPacketId) return false;
       if (RedPacketType != other.RedPacketType) return false;
-      if (Extra != other.Extra) return false;
+      if (CoverText != other.CoverText) return false;
       if (AssignedUid != other.AssignedUid) return false;
+      if (Extra != other.Extra) return false;
       return Equals(_unknownFields, other._unknownFields);
     }
 
@@ -167,8 +185,9 @@ namespace AcFunDanmu.Im.Cloud.Message {
       int hash = 1;
       if (RedPacketId.Length != 0) hash ^= RedPacketId.GetHashCode();
       if (RedPacketType != global::AcFunDanmu.Im.Cloud.Message.RedPacket.Types.RedPacketType.UnknownRedPacketType) hash ^= RedPacketType.GetHashCode();
-      if (Extra.Length != 0) hash ^= Extra.GetHashCode();
+      if (CoverText.Length != 0) hash ^= CoverText.GetHashCode();
       if (AssignedUid != 0L) hash ^= AssignedUid.GetHashCode();
+      if (Extra.Length != 0) hash ^= Extra.GetHashCode();
       if (_unknownFields != null) {
         hash ^= _unknownFields.GetHashCode();
       }
@@ -195,13 +214,17 @@ namespace AcFunDanmu.Im.Cloud.Message {
         output.WriteRawTag(16);
         output.WriteEnum((int) RedPacketType);
       }
-      if (Extra.Length != 0) {
+      if (CoverText.Length != 0) {
         output.WriteRawTag(26);
-        output.WriteBytes(Extra);
+        output.WriteBytes(CoverText);
       }
       if (AssignedUid != 0L) {
         output.WriteRawTag(32);
         output.WriteInt64(AssignedUid);
+      }
+      if (Extra.Length != 0) {
+        output.WriteRawTag(42);
+        output.WriteBytes(Extra);
       }
       if (_unknownFields != null) {
         _unknownFields.WriteTo(output);
@@ -221,13 +244,17 @@ namespace AcFunDanmu.Im.Cloud.Message {
         output.WriteRawTag(16);
         output.WriteEnum((int) RedPacketType);
       }
-      if (Extra.Length != 0) {
+      if (CoverText.Length != 0) {
         output.WriteRawTag(26);
-        output.WriteBytes(Extra);
+        output.WriteBytes(CoverText);
       }
       if (AssignedUid != 0L) {
         output.WriteRawTag(32);
         output.WriteInt64(AssignedUid);
+      }
+      if (Extra.Length != 0) {
+        output.WriteRawTag(42);
+        output.WriteBytes(Extra);
       }
       if (_unknownFields != null) {
         _unknownFields.WriteTo(ref output);
@@ -245,11 +272,14 @@ namespace AcFunDanmu.Im.Cloud.Message {
       if (RedPacketType != global::AcFunDanmu.Im.Cloud.Message.RedPacket.Types.RedPacketType.UnknownRedPacketType) {
         size += 1 + pb::CodedOutputStream.ComputeEnumSize((int) RedPacketType);
       }
-      if (Extra.Length != 0) {
-        size += 1 + pb::CodedOutputStream.ComputeBytesSize(Extra);
+      if (CoverText.Length != 0) {
+        size += 1 + pb::CodedOutputStream.ComputeBytesSize(CoverText);
       }
       if (AssignedUid != 0L) {
         size += 1 + pb::CodedOutputStream.ComputeInt64Size(AssignedUid);
+      }
+      if (Extra.Length != 0) {
+        size += 1 + pb::CodedOutputStream.ComputeBytesSize(Extra);
       }
       if (_unknownFields != null) {
         size += _unknownFields.CalculateSize();
@@ -269,11 +299,14 @@ namespace AcFunDanmu.Im.Cloud.Message {
       if (other.RedPacketType != global::AcFunDanmu.Im.Cloud.Message.RedPacket.Types.RedPacketType.UnknownRedPacketType) {
         RedPacketType = other.RedPacketType;
       }
-      if (other.Extra.Length != 0) {
-        Extra = other.Extra;
+      if (other.CoverText.Length != 0) {
+        CoverText = other.CoverText;
       }
       if (other.AssignedUid != 0L) {
         AssignedUid = other.AssignedUid;
+      }
+      if (other.Extra.Length != 0) {
+        Extra = other.Extra;
       }
       _unknownFields = pb::UnknownFieldSet.MergeFrom(_unknownFields, other._unknownFields);
     }
@@ -286,7 +319,11 @@ namespace AcFunDanmu.Im.Cloud.Message {
     #else
       uint tag;
       while ((tag = input.ReadTag()) != 0) {
-        switch(tag) {
+      if ((tag & 7) == 4) {
+        // Abort on any end group tag.
+        return;
+      }
+      switch(tag) {
           default:
             _unknownFields = pb::UnknownFieldSet.MergeFieldFrom(_unknownFields, input);
             break;
@@ -299,11 +336,15 @@ namespace AcFunDanmu.Im.Cloud.Message {
             break;
           }
           case 26: {
-            Extra = input.ReadBytes();
+            CoverText = input.ReadBytes();
             break;
           }
           case 32: {
             AssignedUid = input.ReadInt64();
+            break;
+          }
+          case 42: {
+            Extra = input.ReadBytes();
             break;
           }
         }
@@ -317,7 +358,11 @@ namespace AcFunDanmu.Im.Cloud.Message {
     void pb::IBufferMessage.InternalMergeFrom(ref pb::ParseContext input) {
       uint tag;
       while ((tag = input.ReadTag()) != 0) {
-        switch(tag) {
+      if ((tag & 7) == 4) {
+        // Abort on any end group tag.
+        return;
+      }
+      switch(tag) {
           default:
             _unknownFields = pb::UnknownFieldSet.MergeFieldFrom(_unknownFields, ref input);
             break;
@@ -330,11 +375,15 @@ namespace AcFunDanmu.Im.Cloud.Message {
             break;
           }
           case 26: {
-            Extra = input.ReadBytes();
+            CoverText = input.ReadBytes();
             break;
           }
           case 32: {
             AssignedUid = input.ReadInt64();
+            break;
+          }
+          case 42: {
+            Extra = input.ReadBytes();
             break;
           }
         }

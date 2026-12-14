@@ -3,11 +3,12 @@ syntax = "proto3";
 package AcFunDanmu;
 
 message ZtLiveScStatusChanged {
-	Type type = 1;
-	int64 maxRandomDelayMs = 2;
+	LiveStatusChangedType type = 1;
+	uint64 maxRandomDelayMs = 2;
 	BannedInfo bannedInfo = 3;
 
-	enum Type {
+	// The name the native client and the web bundle use; it never reaches the wire.
+	enum LiveStatusChangedType {
 		UNKNOWN = 0;
 		LIVE_CLOSED = 1;
 		NEW_LIVE_OPENED = 2;

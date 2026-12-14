@@ -5,8 +5,10 @@ package AcFunDanmu.Im.Cloud.Message;
 message RedPacket {
 	string redPacketId = 1;
 	RedPacketType redPacketType = 2;
-	bytes extra = 3;
+	// Field 3 is the cover artwork and field 5 is the extra payload.
+	bytes coverText = 3;
 	int64 assignedUid = 4;
+	bytes extra = 5;
 
 	enum RedPacketType {
 		UNKNOWN_RED_PACKET_TYPE = 0;

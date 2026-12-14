@@ -1,10 +1,10 @@
-﻿using AcFunDanmu.Enums;
+using AcFunDanmu.Enums;
 using AcFunDanmu.Im.Basic;
 using AcFunDanmu.Models.Client;
 using Google.Protobuf;
 using Microsoft.Extensions.Logging;
+using System.Collections.Concurrent;
 using System.Net;
-using System.Net.Sockets;
 using static AcFunDanmu.ClientUtils;
 using HeartbeatTimer = System.Timers.Timer;
 
@@ -18,8 +18,19 @@ namespace AcFunDanmu
 
     public delegate void End();
 
-    public partial class Client
+    /// <summary>
+    /// A push signal whose container has already been parsed.
+    /// </summary>
+    /// <param name="MessageType">The wire message type, e.g. <c>ZtLiveScActionSignal</c>.</param>
+    /// <param name="Container">
+    /// The parsed <c>ZtLiveScActionSignal</c>, <c>ZtLiveScStateSignal</c> or <c>ZtLiveScNotifySignal</c>, or null
+    /// for a type this client does not parse.
+    /// </param>
+    public sealed record LiveSignal(string MessageType, IMessage? Container);
+
+    public partial class Client : IAsyncDisposable
     {
+        [Obsolete("Use StartAsync(long, CancellationToken). This overload cannot report failures.")]
         public void Start(string hostId)
         {
             if (string.IsNullOrEmpty(hostId) || !long.TryParse(hostId, out var id))
@@ -31,12 +42,25 @@ namespace AcFunDanmu
             Start(id);
         }
 
-        private void HandleCommand(PacketHeader header, DownstreamPayload stream, HeartbeatTimer heartbeatTimer)
+        [Obsolete("Use StartAsync(long, CancellationToken). This overload cannot report failures.")]
+        public void Start(long hostId) => _ = StartAsync(hostId);
+
+        /// <summary>Releases the socket and the receive loop.</summary>
+        public async ValueTask DisposeAsync() => await DisposeTransportAsync();
+
+        private async Task HandleCommandAsync(PacketHeader header, DownstreamPayload stream,
+            HeartbeatTimer heartbeatTimer)
         {
-            Logger.LogTrace("--------");
-            Logger.LogTrace("Down\t\t {HeaderSeqId}, {SeqId}, {Command}", header.SeqId, stream.SeqId, stream.Command);
-            Logger.LogTrace("Header: {Header}", header);
-            Logger.LogTrace("Payload: {Payload}", stream);
+            // Guarded: the params array and boxed longs behind these calls are allocated per invocation regardless
+            // of level, and this runs once per received frame.
+            if (Logger.IsEnabled(LogLevel.Trace))
+            {
+                Logger.LogTrace("--------");
+                Logger.LogTrace("Down\t\t {HeaderSeqId}, {SeqId}, {Command}", header.SeqId, stream.SeqId,
+                    stream.Command);
+                Logger.LogTrace("Header: {Header}", header);
+                Logger.LogTrace("Payload: {Payload}", stream);
+            }
             switch (stream.Command)
             {
                 case Command.GLOBAL_COMMAND:
@@ -49,16 +73,16 @@ namespace AcFunDanmu
                     HandlePing(stream);
                     break;
                 case Command.HANDSHAKE:
-                    HandleHandshake(stream);
+                    await HandleHandshakeAsync(stream);
                     break;
                 case Command.REGISTER:
-                    HandleRegister(header.AppId, stream);
+                    await HandleRegisterAsync(header.AppId, stream);
                     break;
                 case Command.UNREGISTER:
-                    HandleUnRegister(stream);
+                    await HandleUnRegisterAsync(stream);
                     break;
                 case Command.PUSH_MESSAGE:
-                    HandlePushMessage(header, stream, heartbeatTimer);
+                    await HandlePushMessageAsync(header, stream, heartbeatTimer);
                     break;
                 case ImEnums.PUSH_MESSAGE:
                     break;
@@ -66,7 +90,24 @@ namespace AcFunDanmu
                     if (stream.ErrorCode > 0)
                     {
                         Logger.LogWarning("Error： {ErrorCode} - {ErrorMsg}", stream.ErrorCode, stream.ErrorMsg);
-                        if (stream.ErrorCode == 10018) Stop("Log out");
+
+                        // 10018 is NOT_REGISTER, not "logged out". The authentication failures are the
+                        // INVALID_TOKEN_* codes; 10028 specifically means "logged in on another device".
+                        switch (stream.ErrorCode)
+                        {
+                            case (int)LinkErrorCode.InvalidTokenLoginOnOtherDevice:
+                                Stop("Logged in on another device");
+                                break;
+                            case (int)LinkErrorCode.InvalidTokenPasswordChanged:
+                                Stop("Password changed");
+                                break;
+                            case (int)LinkErrorCode.InvalidToken
+                                or (int)LinkErrorCode.InvalidTokenTokenExpired
+                                or (int)LinkErrorCode.InvalidTokenTokenValueError
+                                or (int)LinkErrorCode.InvalidFormatToken:
+                                Stop("Token rejected");
+                                break;
+                        }
 
                         Logger.LogDebug("Error Data: {Data}", stream.ErrorData.ToBase64());
                     }
@@ -80,7 +121,7 @@ namespace AcFunDanmu
                     break;
             }
 
-            Logger.LogTrace("--------");
+            if (Logger.IsEnabled(LogLevel.Trace)) Logger.LogTrace("--------");
         }
 
         private void HandleGlobalCommand(DownstreamPayload payload, HeartbeatTimer heartbeatTimer)
@@ -119,22 +160,16 @@ namespace AcFunDanmu
             }
         }
 
-        private void HandleUnRegister(DownstreamPayload payload)
+        private async Task HandleUnRegisterAsync(DownstreamPayload payload)
         {
             var unRegister = UnregisterResponse.Parser.ParseFrom(payload.PayloadData);
             Logger.LogTrace("\t{UnRegister}", unRegister);
-            try
-            {
-                _tcpStream?.Close();
-                _tcpClient?.Close();
-            }
-            catch (Exception ex)
-            {
-                Logger.LogDebug(ex, "UnRegister response");
-            }
+
+            await DisposeTransportAsync();
         }
 
-        private void HandlePushMessage(PacketHeader header, DownstreamPayload stream, HeartbeatTimer heartbeatTimer)
+        private async Task HandlePushMessageAsync(PacketHeader header, DownstreamPayload stream,
+            HeartbeatTimer heartbeatTimer)
         {
             var message = ZtLiveScMessage.Parser.ParseFrom(stream.PayloadData);
             Logger.LogTrace("\t{message}", message);
@@ -148,13 +183,13 @@ namespace AcFunDanmu
                 case PushMessage.STATE_SIGNAL:
                 case PushMessage.NOTIFY_SIGNAL:
                     // Handled by user
-                    Handler?.Invoke(this, message.MessageType, payload);
+                    RaiseSignal(message.MessageType, payload);
                     break;
                 case PushMessage.STATUS_CHANGED:
                     HandleStatusChanged(payload, heartbeatTimer);
                     break;
                 case PushMessage.TICKET_INVALID:
-                    HandleTicketInvalid(payload);
+                    await HandleTicketInvalidAsync(payload);
                     break;
                 default:
                     Logger.LogInformation("Unhandled Push.ZtLiveInteractive.Message: {Type}",
@@ -163,26 +198,91 @@ namespace AcFunDanmu
                     break;
             }
 
-            SendPushMessageResponse(header);
+            await SendPushMessageResponseAsync(header);
+        }
+
+        /// <summary>
+        /// Raises <see cref="Handler"/> without letting a consumer exception tear down the receive loop.
+        /// </summary>
+        /// <remarks>
+        /// The handler runs on the socket read loop, so an exception escaping it would end the connection.
+        /// </remarks>
+        private void RaiseSignal(string messageType, ByteString payload)
+        {
+            // Parsing costs an object graph per frame, so only do it when someone is listening on the typed event.
+            if (SignalReceived != null)
+            {
+                try
+                {
+                    SignalReceived(this, new LiveSignal(messageType, ParseSignalContainer(messageType, payload)));
+                }
+                catch (Exception ex)
+                {
+                    Logger.LogError(ex, "SignalReceived handler threw for {MessageType}", messageType);
+                }
+            }
+
+            try
+            {
+                Handler?.Invoke(this, messageType, payload);
+            }
+            catch (Exception ex)
+            {
+                Logger.LogError(ex, "Handler threw for signal {MessageType}", messageType);
+            }
+        }
+
+        /// <summary>Parses a signal container once, so consumers do not each re-parse the raw bytes.</summary>
+        private IMessage? ParseSignalContainer(string messageType, ByteString payload)
+        {
+            try
+            {
+                return messageType switch
+                {
+                    PushMessage.ACTION_SIGNAL => ZtLiveScActionSignal.Parser.ParseFrom(payload),
+                    PushMessage.STATE_SIGNAL => ZtLiveScStateSignal.Parser.ParseFrom(payload),
+                    PushMessage.NOTIFY_SIGNAL => ZtLiveScNotifySignal.Parser.ParseFrom(payload),
+                    _ => null,
+                };
+            }
+            catch (InvalidProtocolBufferException ex)
+            {
+                Logger.LogError(ex, "Malformed {MessageType} payload", messageType);
+                return null;
+            }
         }
 
         private void HandleStatusChanged(ByteString payload, HeartbeatTimer heartbeatTimer)
         {
             var statusChanged = ZtLiveScStatusChanged.Parser.ParseFrom(payload);
             Logger.LogTrace("\t\t{StatusChanged}", statusChanged);
-            if (statusChanged.Type != ZtLiveScStatusChanged.Types.Type.LiveClosed &&
-                statusChanged.Type != ZtLiveScStatusChanged.Types.Type.LiveBanned) return;
+            if (statusChanged.Type != ZtLiveScStatusChanged.Types.LiveStatusChangedType.LiveClosed &&
+                statusChanged.Type != ZtLiveScStatusChanged.Types.LiveStatusChangedType.LiveBanned) return;
             heartbeatTimer.Stop();
             Stop("Live closed");
         }
 
+        /// <summary>
+        /// The identity for opening a private-message socket with the account this client already authenticated.
+        /// </summary>
+        /// <remarks>
+        /// The IM socket needs the same user id, service token and decoded security key the live socket obtained, but
+        /// its own <c>kpn</c> and a socket of its own. Returning null before a successful initialisation avoids a
+        /// second login round trip and a second chance to get the token handling wrong.
+        /// </remarks>
+        /// <summary>The container the login writes into, for HTTP helpers that need the same session.</summary>
+    public CookieContainer Cookies => CookieContainer;
+
+    public LinkIdentity? CreatePrivateMessageIdentity()
+        {
+            if (_userId <= 0 || string.IsNullOrEmpty(_serviceToken) || _securityKey == null) return null;
+
+            return LinkIdentity.ForPrivateMessages(_userId, _serviceToken, _securityKey, CookieContainer, ImDeviceId);
+        }
+
         private static HttpClient CreateHttpClient(string referer) => CreateHttpClient(new Uri(referer));
 
-        private static TcpClient CreateTcpClient() => new(SLINK_HOST, SLINK_PORT);
-
         #region Constants
-
-        private const int BUFFER_SIZE = 1024 * 1024;
 
         private const string ACCEPTED_ENCODING = "gzip, deflate";
         private const string VISITOR_ST = "acfun.api.visitor_st";
@@ -220,18 +320,40 @@ namespace AcFunDanmu
 
         private static readonly Dictionary<string, string> GetTokenForm = new() { { "sid", "acfun.midground.api" } };
 
-        private const string SLINK_HOST = "slink.gifshow.com"; // TCP Directly
-        private const int SLINK_PORT = 14000;
-
         #endregion
 
         #region Properties and Fields
 
-        public static readonly Dictionary<long, GiftInfo>
-            Gifts = new(128);
+        /// <summary>
+        /// The gift catalogue, keyed by gift id.
+        /// </summary>
+        /// <remarks>
+        /// Concurrent because the catalogue is filled from a background fetch while the receive loop reads it.
+        /// A plain <see cref="Dictionary{TKey,TValue}"/> here could tear a resize mid-read.
+        /// </remarks>
+        public static readonly ConcurrentDictionary<long, GiftInfo> Gifts = new();
 
         private static readonly CookieContainer CookieContainer = new();
-        private static readonly string DeviceId = new Guid().ToString("D");
+
+    /// <summary>
+    /// The device id the private-message socket reports, in the <c>web_</c> form the web client uses.
+    /// </summary>
+    /// <remarks>The value comes from the machine and user, so it stays the same between runs and the server sees one device.</remarks>
+    private static readonly string ImDeviceId = CreateImDeviceId();
+
+    private static string CreateImDeviceId()
+    {
+        var seed = System.Text.Encoding.UTF8.GetBytes($"{Environment.MachineName}|{Environment.UserName}");
+#if NET5_0_OR_GREATER
+        var hash = System.Security.Cryptography.SHA256.HashData(seed);
+        return "web_" + Convert.ToHexString(hash)[..16];
+#else
+        using var sha = System.Security.Cryptography.SHA256.Create();
+        var hash = sha.ComputeHash(seed);
+        return "web_" + BitConverter.ToString(hash).Replace("-", string.Empty)[..16];
+#endif
+    }
+        private static readonly string DeviceId = Guid.NewGuid().ToString("D");
         private static bool _isSignIn;
 
         private long _userId = -1;

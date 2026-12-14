@@ -24,19 +24,19 @@ namespace AcFunDanmu {
     static ZtLiveScStatusChangedReflection() {
       byte[] descriptorData = global::System.Convert.FromBase64String(
           string.Concat(
-            "ChtadExpdmVTY1N0YXR1c0NoYW5nZWQucHJvdG8SCkFjRnVuRGFubXUitwIK",
-            "FVp0TGl2ZVNjU3RhdHVzQ2hhbmdlZBI0CgR0eXBlGAEgASgOMiYuQWNGdW5E",
-            "YW5tdS5adExpdmVTY1N0YXR1c0NoYW5nZWQuVHlwZRIYChBtYXhSYW5kb21E",
-            "ZWxheU1zGAIgASgDEkAKCmJhbm5lZEluZm8YAyABKAsyLC5BY0Z1bkRhbm11",
-            "Llp0TGl2ZVNjU3RhdHVzQ2hhbmdlZC5CYW5uZWRJbmZvGioKCkJhbm5lZElu",
-            "Zm8SEQoJYmFuUmVhc29uGAEgASgJEgkKAWIYAiABKAkiYAoEVHlwZRILCgdV",
-            "TktOT1dOEAASDwoLTElWRV9DTE9TRUQQARITCg9ORVdfTElWRV9PUEVORUQQ",
-            "AhIUChBMSVZFX1VSTF9DSEFOR0VEEAMSDwoLTElWRV9CQU5ORUQQBGIGcHJv",
-            "dG8z"));
+            "ChtadExpdmVTY1N0YXR1c0NoYW5nZWQucHJvdG8SCkFjRnVuRGFubXUi2QIK",
+            "FVp0TGl2ZVNjU3RhdHVzQ2hhbmdlZBJFCgR0eXBlGAEgASgOMjcuQWNGdW5E",
+            "YW5tdS5adExpdmVTY1N0YXR1c0NoYW5nZWQuTGl2ZVN0YXR1c0NoYW5nZWRU",
+            "eXBlEhgKEG1heFJhbmRvbURlbGF5TXMYAiABKAQSQAoKYmFubmVkSW5mbxgD",
+            "IAEoCzIsLkFjRnVuRGFubXUuWnRMaXZlU2NTdGF0dXNDaGFuZ2VkLkJhbm5l",
+            "ZEluZm8aKgoKQmFubmVkSW5mbxIRCgliYW5SZWFzb24YASABKAkSCQoBYhgC",
+            "IAEoCSJxChVMaXZlU3RhdHVzQ2hhbmdlZFR5cGUSCwoHVU5LTk9XThAAEg8K",
+            "C0xJVkVfQ0xPU0VEEAESEwoPTkVXX0xJVkVfT1BFTkVEEAISFAoQTElWRV9V",
+            "UkxfQ0hBTkdFRBADEg8KC0xJVkVfQkFOTkVEEARiBnByb3RvMw=="));
       descriptor = pbr::FileDescriptor.FromGeneratedCode(descriptorData,
           new pbr::FileDescriptor[] { },
           new pbr::GeneratedClrTypeInfo(null, null, new pbr::GeneratedClrTypeInfo[] {
-            new pbr::GeneratedClrTypeInfo(typeof(global::AcFunDanmu.ZtLiveScStatusChanged), global::AcFunDanmu.ZtLiveScStatusChanged.Parser, new[]{ "Type", "MaxRandomDelayMs", "BannedInfo" }, null, new[]{ typeof(global::AcFunDanmu.ZtLiveScStatusChanged.Types.Type) }, null, new pbr::GeneratedClrTypeInfo[] { new pbr::GeneratedClrTypeInfo(typeof(global::AcFunDanmu.ZtLiveScStatusChanged.Types.BannedInfo), global::AcFunDanmu.ZtLiveScStatusChanged.Types.BannedInfo.Parser, new[]{ "BanReason", "B" }, null, null, null, null)})
+            new pbr::GeneratedClrTypeInfo(typeof(global::AcFunDanmu.ZtLiveScStatusChanged), global::AcFunDanmu.ZtLiveScStatusChanged.Parser, new[]{ "Type", "MaxRandomDelayMs", "BannedInfo" }, null, new[]{ typeof(global::AcFunDanmu.ZtLiveScStatusChanged.Types.LiveStatusChangedType) }, null, new pbr::GeneratedClrTypeInfo[] { new pbr::GeneratedClrTypeInfo(typeof(global::AcFunDanmu.ZtLiveScStatusChanged.Types.BannedInfo), global::AcFunDanmu.ZtLiveScStatusChanged.Types.BannedInfo.Parser, new[]{ "BanReason", "B" }, null, null, null, null)})
           }));
     }
     #endregion
@@ -92,10 +92,10 @@ namespace AcFunDanmu {
 
     /// <summary>Field number for the "type" field.</summary>
     public const int TypeFieldNumber = 1;
-    private global::AcFunDanmu.ZtLiveScStatusChanged.Types.Type type_ = global::AcFunDanmu.ZtLiveScStatusChanged.Types.Type.Unknown;
+    private global::AcFunDanmu.ZtLiveScStatusChanged.Types.LiveStatusChangedType type_ = global::AcFunDanmu.ZtLiveScStatusChanged.Types.LiveStatusChangedType.Unknown;
     [global::System.Diagnostics.DebuggerNonUserCodeAttribute]
     [global::System.CodeDom.Compiler.GeneratedCode("protoc", null)]
-    public global::AcFunDanmu.ZtLiveScStatusChanged.Types.Type Type {
+    public global::AcFunDanmu.ZtLiveScStatusChanged.Types.LiveStatusChangedType Type {
       get { return type_; }
       set {
         type_ = value;
@@ -104,10 +104,10 @@ namespace AcFunDanmu {
 
     /// <summary>Field number for the "maxRandomDelayMs" field.</summary>
     public const int MaxRandomDelayMsFieldNumber = 2;
-    private long maxRandomDelayMs_;
+    private ulong maxRandomDelayMs_;
     [global::System.Diagnostics.DebuggerNonUserCodeAttribute]
     [global::System.CodeDom.Compiler.GeneratedCode("protoc", null)]
-    public long MaxRandomDelayMs {
+    public ulong MaxRandomDelayMs {
       get { return maxRandomDelayMs_; }
       set {
         maxRandomDelayMs_ = value;
@@ -151,8 +151,8 @@ namespace AcFunDanmu {
     [global::System.CodeDom.Compiler.GeneratedCode("protoc", null)]
     public override int GetHashCode() {
       int hash = 1;
-      if (Type != global::AcFunDanmu.ZtLiveScStatusChanged.Types.Type.Unknown) hash ^= Type.GetHashCode();
-      if (MaxRandomDelayMs != 0L) hash ^= MaxRandomDelayMs.GetHashCode();
+      if (Type != global::AcFunDanmu.ZtLiveScStatusChanged.Types.LiveStatusChangedType.Unknown) hash ^= Type.GetHashCode();
+      if (MaxRandomDelayMs != 0UL) hash ^= MaxRandomDelayMs.GetHashCode();
       if (bannedInfo_ != null) hash ^= BannedInfo.GetHashCode();
       if (_unknownFields != null) {
         hash ^= _unknownFields.GetHashCode();
@@ -172,13 +172,13 @@ namespace AcFunDanmu {
     #if !GOOGLE_PROTOBUF_REFSTRUCT_COMPATIBILITY_MODE
       output.WriteRawMessage(this);
     #else
-      if (Type != global::AcFunDanmu.ZtLiveScStatusChanged.Types.Type.Unknown) {
+      if (Type != global::AcFunDanmu.ZtLiveScStatusChanged.Types.LiveStatusChangedType.Unknown) {
         output.WriteRawTag(8);
         output.WriteEnum((int) Type);
       }
-      if (MaxRandomDelayMs != 0L) {
+      if (MaxRandomDelayMs != 0UL) {
         output.WriteRawTag(16);
-        output.WriteInt64(MaxRandomDelayMs);
+        output.WriteUInt64(MaxRandomDelayMs);
       }
       if (bannedInfo_ != null) {
         output.WriteRawTag(26);
@@ -194,13 +194,13 @@ namespace AcFunDanmu {
     [global::System.Diagnostics.DebuggerNonUserCodeAttribute]
     [global::System.CodeDom.Compiler.GeneratedCode("protoc", null)]
     void pb::IBufferMessage.InternalWriteTo(ref pb::WriteContext output) {
-      if (Type != global::AcFunDanmu.ZtLiveScStatusChanged.Types.Type.Unknown) {
+      if (Type != global::AcFunDanmu.ZtLiveScStatusChanged.Types.LiveStatusChangedType.Unknown) {
         output.WriteRawTag(8);
         output.WriteEnum((int) Type);
       }
-      if (MaxRandomDelayMs != 0L) {
+      if (MaxRandomDelayMs != 0UL) {
         output.WriteRawTag(16);
-        output.WriteInt64(MaxRandomDelayMs);
+        output.WriteUInt64(MaxRandomDelayMs);
       }
       if (bannedInfo_ != null) {
         output.WriteRawTag(26);
@@ -216,11 +216,11 @@ namespace AcFunDanmu {
     [global::System.CodeDom.Compiler.GeneratedCode("protoc", null)]
     public int CalculateSize() {
       int size = 0;
-      if (Type != global::AcFunDanmu.ZtLiveScStatusChanged.Types.Type.Unknown) {
+      if (Type != global::AcFunDanmu.ZtLiveScStatusChanged.Types.LiveStatusChangedType.Unknown) {
         size += 1 + pb::CodedOutputStream.ComputeEnumSize((int) Type);
       }
-      if (MaxRandomDelayMs != 0L) {
-        size += 1 + pb::CodedOutputStream.ComputeInt64Size(MaxRandomDelayMs);
+      if (MaxRandomDelayMs != 0UL) {
+        size += 1 + pb::CodedOutputStream.ComputeUInt64Size(MaxRandomDelayMs);
       }
       if (bannedInfo_ != null) {
         size += 1 + pb::CodedOutputStream.ComputeMessageSize(BannedInfo);
@@ -237,10 +237,10 @@ namespace AcFunDanmu {
       if (other == null) {
         return;
       }
-      if (other.Type != global::AcFunDanmu.ZtLiveScStatusChanged.Types.Type.Unknown) {
+      if (other.Type != global::AcFunDanmu.ZtLiveScStatusChanged.Types.LiveStatusChangedType.Unknown) {
         Type = other.Type;
       }
-      if (other.MaxRandomDelayMs != 0L) {
+      if (other.MaxRandomDelayMs != 0UL) {
         MaxRandomDelayMs = other.MaxRandomDelayMs;
       }
       if (other.bannedInfo_ != null) {
@@ -260,16 +260,20 @@ namespace AcFunDanmu {
     #else
       uint tag;
       while ((tag = input.ReadTag()) != 0) {
-        switch(tag) {
+      if ((tag & 7) == 4) {
+        // Abort on any end group tag.
+        return;
+      }
+      switch(tag) {
           default:
             _unknownFields = pb::UnknownFieldSet.MergeFieldFrom(_unknownFields, input);
             break;
           case 8: {
-            Type = (global::AcFunDanmu.ZtLiveScStatusChanged.Types.Type) input.ReadEnum();
+            Type = (global::AcFunDanmu.ZtLiveScStatusChanged.Types.LiveStatusChangedType) input.ReadEnum();
             break;
           }
           case 16: {
-            MaxRandomDelayMs = input.ReadInt64();
+            MaxRandomDelayMs = input.ReadUInt64();
             break;
           }
           case 26: {
@@ -290,16 +294,20 @@ namespace AcFunDanmu {
     void pb::IBufferMessage.InternalMergeFrom(ref pb::ParseContext input) {
       uint tag;
       while ((tag = input.ReadTag()) != 0) {
-        switch(tag) {
+      if ((tag & 7) == 4) {
+        // Abort on any end group tag.
+        return;
+      }
+      switch(tag) {
           default:
             _unknownFields = pb::UnknownFieldSet.MergeFieldFrom(_unknownFields, ref input);
             break;
           case 8: {
-            Type = (global::AcFunDanmu.ZtLiveScStatusChanged.Types.Type) input.ReadEnum();
+            Type = (global::AcFunDanmu.ZtLiveScStatusChanged.Types.LiveStatusChangedType) input.ReadEnum();
             break;
           }
           case 16: {
-            MaxRandomDelayMs = input.ReadInt64();
+            MaxRandomDelayMs = input.ReadUInt64();
             break;
           }
           case 26: {
@@ -319,7 +327,10 @@ namespace AcFunDanmu {
     [global::System.Diagnostics.DebuggerNonUserCodeAttribute]
     [global::System.CodeDom.Compiler.GeneratedCode("protoc", null)]
     public static partial class Types {
-      public enum Type {
+      /// <summary>
+      /// The name the native client and the web bundle use; it never reaches the wire.
+      /// </summary>
+      public enum LiveStatusChangedType {
         [pbr::OriginalName("UNKNOWN")] Unknown = 0,
         [pbr::OriginalName("LIVE_CLOSED")] LiveClosed = 1,
         [pbr::OriginalName("NEW_LIVE_OPENED")] NewLiveOpened = 2,
@@ -512,7 +523,11 @@ namespace AcFunDanmu {
         #else
           uint tag;
           while ((tag = input.ReadTag()) != 0) {
-            switch(tag) {
+          if ((tag & 7) == 4) {
+            // Abort on any end group tag.
+            return;
+          }
+          switch(tag) {
               default:
                 _unknownFields = pb::UnknownFieldSet.MergeFieldFrom(_unknownFields, input);
                 break;
@@ -535,7 +550,11 @@ namespace AcFunDanmu {
         void pb::IBufferMessage.InternalMergeFrom(ref pb::ParseContext input) {
           uint tag;
           while ((tag = input.ReadTag()) != 0) {
-            switch(tag) {
+          if ((tag & 7) == 4) {
+            // Abort on any end group tag.
+            return;
+          }
+          switch(tag) {
               default:
                 _unknownFields = pb::UnknownFieldSet.MergeFieldFrom(_unknownFields, ref input);
                 break;

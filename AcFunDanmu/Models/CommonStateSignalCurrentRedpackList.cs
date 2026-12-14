@@ -35,7 +35,7 @@ namespace AcFunDanmu {
             "GAMgASgDEhwKFGdldFRva2VuTGF0ZXN0VGltZU1zGAQgASgDEhEKCXJlZFBh",
             "Y2tJZBgFIAEoCRIWCg5yZWRwYWNrQml6VW5pdBgGIAEoCRIVCg1yZWRwYWNr",
             "QW1vdW50GAcgASgDEhcKD3NldHRsZUJlZ2luVGltZRgIIAEoAxIJCgFpGAkg",
-            "ASgDIkAKFFJlZHBhY2tEaXNwbGF5U3RhdHVzEggKBFNIT1cQABINCglHRVRf",
+            "ASgEIkAKFFJlZHBhY2tEaXNwbGF5U3RhdHVzEggKBFNIT1cQABINCglHRVRf",
             "VE9LRU4QARIICgRHUkFCEAISBQoBZRADYgZwcm90bzM="));
       descriptor = pbr::FileDescriptor.FromGeneratedCode(descriptorData,
           new pbr::FileDescriptor[] { global::AcFunDanmu.ZtLiveUserInfoReflection.Descriptor, },
@@ -195,7 +195,11 @@ namespace AcFunDanmu {
     #else
       uint tag;
       while ((tag = input.ReadTag()) != 0) {
-        switch(tag) {
+      if ((tag & 7) == 4) {
+        // Abort on any end group tag.
+        return;
+      }
+      switch(tag) {
           default:
             _unknownFields = pb::UnknownFieldSet.MergeFieldFrom(_unknownFields, input);
             break;
@@ -214,7 +218,11 @@ namespace AcFunDanmu {
     void pb::IBufferMessage.InternalMergeFrom(ref pb::ParseContext input) {
       uint tag;
       while ((tag = input.ReadTag()) != 0) {
-        switch(tag) {
+      if ((tag & 7) == 4) {
+        // Abort on any end group tag.
+        return;
+      }
+      switch(tag) {
           default:
             _unknownFields = pb::UnknownFieldSet.MergeFieldFrom(_unknownFields, ref input);
             break;
@@ -343,6 +351,9 @@ namespace AcFunDanmu {
         /// <summary>Field number for the "redPackId" field.</summary>
         public const int RedPackIdFieldNumber = 5;
         private string redPackId_ = "";
+        /// <summary>
+        /// redpackId
+        /// </summary>
         [global::System.Diagnostics.DebuggerNonUserCodeAttribute]
         [global::System.CodeDom.Compiler.GeneratedCode("protoc", null)]
         public string RedPackId {
@@ -390,10 +401,13 @@ namespace AcFunDanmu {
 
         /// <summary>Field number for the "i" field.</summary>
         public const int IFieldNumber = 9;
-        private long i_;
+        private ulong i_;
+        /// <summary>
+        /// No schema names this field.
+        /// </summary>
         [global::System.Diagnostics.DebuggerNonUserCodeAttribute]
         [global::System.CodeDom.Compiler.GeneratedCode("protoc", null)]
-        public long I {
+        public ulong I {
           get { return i_; }
           set {
             i_ = value;
@@ -439,7 +453,7 @@ namespace AcFunDanmu {
           if (RedpackBizUnit.Length != 0) hash ^= RedpackBizUnit.GetHashCode();
           if (RedpackAmount != 0L) hash ^= RedpackAmount.GetHashCode();
           if (SettleBeginTime != 0L) hash ^= SettleBeginTime.GetHashCode();
-          if (I != 0L) hash ^= I.GetHashCode();
+          if (I != 0UL) hash ^= I.GetHashCode();
           if (_unknownFields != null) {
             hash ^= _unknownFields.GetHashCode();
           }
@@ -490,9 +504,9 @@ namespace AcFunDanmu {
             output.WriteRawTag(64);
             output.WriteInt64(SettleBeginTime);
           }
-          if (I != 0L) {
+          if (I != 0UL) {
             output.WriteRawTag(72);
-            output.WriteInt64(I);
+            output.WriteUInt64(I);
           }
           if (_unknownFields != null) {
             _unknownFields.WriteTo(output);
@@ -536,9 +550,9 @@ namespace AcFunDanmu {
             output.WriteRawTag(64);
             output.WriteInt64(SettleBeginTime);
           }
-          if (I != 0L) {
+          if (I != 0UL) {
             output.WriteRawTag(72);
-            output.WriteInt64(I);
+            output.WriteUInt64(I);
           }
           if (_unknownFields != null) {
             _unknownFields.WriteTo(ref output);
@@ -574,8 +588,8 @@ namespace AcFunDanmu {
           if (SettleBeginTime != 0L) {
             size += 1 + pb::CodedOutputStream.ComputeInt64Size(SettleBeginTime);
           }
-          if (I != 0L) {
-            size += 1 + pb::CodedOutputStream.ComputeInt64Size(I);
+          if (I != 0UL) {
+            size += 1 + pb::CodedOutputStream.ComputeUInt64Size(I);
           }
           if (_unknownFields != null) {
             size += _unknownFields.CalculateSize();
@@ -616,7 +630,7 @@ namespace AcFunDanmu {
           if (other.SettleBeginTime != 0L) {
             SettleBeginTime = other.SettleBeginTime;
           }
-          if (other.I != 0L) {
+          if (other.I != 0UL) {
             I = other.I;
           }
           _unknownFields = pb::UnknownFieldSet.MergeFrom(_unknownFields, other._unknownFields);
@@ -630,7 +644,11 @@ namespace AcFunDanmu {
         #else
           uint tag;
           while ((tag = input.ReadTag()) != 0) {
-            switch(tag) {
+          if ((tag & 7) == 4) {
+            // Abort on any end group tag.
+            return;
+          }
+          switch(tag) {
               default:
                 _unknownFields = pb::UnknownFieldSet.MergeFieldFrom(_unknownFields, input);
                 break;
@@ -670,7 +688,7 @@ namespace AcFunDanmu {
                 break;
               }
               case 72: {
-                I = input.ReadInt64();
+                I = input.ReadUInt64();
                 break;
               }
             }
@@ -684,7 +702,11 @@ namespace AcFunDanmu {
         void pb::IBufferMessage.InternalMergeFrom(ref pb::ParseContext input) {
           uint tag;
           while ((tag = input.ReadTag()) != 0) {
-            switch(tag) {
+          if ((tag & 7) == 4) {
+            // Abort on any end group tag.
+            return;
+          }
+          switch(tag) {
               default:
                 _unknownFields = pb::UnknownFieldSet.MergeFieldFrom(_unknownFields, ref input);
                 break;
@@ -724,7 +746,7 @@ namespace AcFunDanmu {
                 break;
               }
               case 72: {
-                I = input.ReadInt64();
+                I = input.ReadUInt64();
                 break;
               }
             }

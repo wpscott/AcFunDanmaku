@@ -24,13 +24,15 @@ namespace AcFunDanmu.Im.Cloud.Message {
     static ImageReflection() {
       byte[] descriptorData = global::System.Convert.FromBase64String(
           string.Concat(
-            "CgtJbWFnZS5wcm90bxIbQWNGdW5EYW5tdS5JbS5DbG91ZC5NZXNzYWdlIkoK",
-            "BUltYWdlEgsKA3VyaRgBIAEoCRINCgV3aWR0aBgCIAEoBRIOCgZoZWlnaHQY",
-            "AyABKAUSFQoNY29udGVudExlbmd0aBgEIAEoA2IGcHJvdG8z"));
+            "CgtJbWFnZS5wcm90bxIbQWNGdW5EYW5tdS5JbS5DbG91ZC5NZXNzYWdlGhNP",
+            "cmlnaW5hbEltYWdlLnByb3RvIo0BCgVJbWFnZRILCgN1cmkYASABKAkSDQoF",
+            "d2lkdGgYAiABKAUSDgoGaGVpZ2h0GAMgASgFEhUKDWNvbnRlbnRMZW5ndGgY",
+            "BCABKAMSQQoNb3JpZ2luYWxJbWFnZRgFIAEoCzIqLkFjRnVuRGFubXUuSW0u",
+            "Q2xvdWQuTWVzc2FnZS5PcmlnaW5hbEltYWdlYgZwcm90bzM="));
       descriptor = pbr::FileDescriptor.FromGeneratedCode(descriptorData,
-          new pbr::FileDescriptor[] { },
+          new pbr::FileDescriptor[] { global::AcFunDanmu.Im.Cloud.Message.OriginalImageReflection.Descriptor, },
           new pbr::GeneratedClrTypeInfo(null, null, new pbr::GeneratedClrTypeInfo[] {
-            new pbr::GeneratedClrTypeInfo(typeof(global::AcFunDanmu.Im.Cloud.Message.Image), global::AcFunDanmu.Im.Cloud.Message.Image.Parser, new[]{ "Uri", "Width", "Height", "ContentLength" }, null, null, null, null)
+            new pbr::GeneratedClrTypeInfo(typeof(global::AcFunDanmu.Im.Cloud.Message.Image), global::AcFunDanmu.Im.Cloud.Message.Image.Parser, new[]{ "Uri", "Width", "Height", "ContentLength", "OriginalImage" }, null, null, null, null)
           }));
     }
     #endregion
@@ -76,6 +78,7 @@ namespace AcFunDanmu.Im.Cloud.Message {
       width_ = other.width_;
       height_ = other.height_;
       contentLength_ = other.contentLength_;
+      originalImage_ = other.originalImage_ != null ? other.originalImage_.Clone() : null;
       _unknownFields = pb::UnknownFieldSet.Clone(other._unknownFields);
     }
 
@@ -133,6 +136,18 @@ namespace AcFunDanmu.Im.Cloud.Message {
       }
     }
 
+    /// <summary>Field number for the "originalImage" field.</summary>
+    public const int OriginalImageFieldNumber = 5;
+    private global::AcFunDanmu.Im.Cloud.Message.OriginalImage originalImage_;
+    [global::System.Diagnostics.DebuggerNonUserCodeAttribute]
+    [global::System.CodeDom.Compiler.GeneratedCode("protoc", null)]
+    public global::AcFunDanmu.Im.Cloud.Message.OriginalImage OriginalImage {
+      get { return originalImage_; }
+      set {
+        originalImage_ = value;
+      }
+    }
+
     [global::System.Diagnostics.DebuggerNonUserCodeAttribute]
     [global::System.CodeDom.Compiler.GeneratedCode("protoc", null)]
     public override bool Equals(object other) {
@@ -152,6 +167,7 @@ namespace AcFunDanmu.Im.Cloud.Message {
       if (Width != other.Width) return false;
       if (Height != other.Height) return false;
       if (ContentLength != other.ContentLength) return false;
+      if (!object.Equals(OriginalImage, other.OriginalImage)) return false;
       return Equals(_unknownFields, other._unknownFields);
     }
 
@@ -163,6 +179,7 @@ namespace AcFunDanmu.Im.Cloud.Message {
       if (Width != 0) hash ^= Width.GetHashCode();
       if (Height != 0) hash ^= Height.GetHashCode();
       if (ContentLength != 0L) hash ^= ContentLength.GetHashCode();
+      if (originalImage_ != null) hash ^= OriginalImage.GetHashCode();
       if (_unknownFields != null) {
         hash ^= _unknownFields.GetHashCode();
       }
@@ -197,6 +214,10 @@ namespace AcFunDanmu.Im.Cloud.Message {
         output.WriteRawTag(32);
         output.WriteInt64(ContentLength);
       }
+      if (originalImage_ != null) {
+        output.WriteRawTag(42);
+        output.WriteMessage(OriginalImage);
+      }
       if (_unknownFields != null) {
         _unknownFields.WriteTo(output);
       }
@@ -223,6 +244,10 @@ namespace AcFunDanmu.Im.Cloud.Message {
         output.WriteRawTag(32);
         output.WriteInt64(ContentLength);
       }
+      if (originalImage_ != null) {
+        output.WriteRawTag(42);
+        output.WriteMessage(OriginalImage);
+      }
       if (_unknownFields != null) {
         _unknownFields.WriteTo(ref output);
       }
@@ -244,6 +269,9 @@ namespace AcFunDanmu.Im.Cloud.Message {
       }
       if (ContentLength != 0L) {
         size += 1 + pb::CodedOutputStream.ComputeInt64Size(ContentLength);
+      }
+      if (originalImage_ != null) {
+        size += 1 + pb::CodedOutputStream.ComputeMessageSize(OriginalImage);
       }
       if (_unknownFields != null) {
         size += _unknownFields.CalculateSize();
@@ -269,6 +297,12 @@ namespace AcFunDanmu.Im.Cloud.Message {
       if (other.ContentLength != 0L) {
         ContentLength = other.ContentLength;
       }
+      if (other.originalImage_ != null) {
+        if (originalImage_ == null) {
+          OriginalImage = new global::AcFunDanmu.Im.Cloud.Message.OriginalImage();
+        }
+        OriginalImage.MergeFrom(other.OriginalImage);
+      }
       _unknownFields = pb::UnknownFieldSet.MergeFrom(_unknownFields, other._unknownFields);
     }
 
@@ -280,7 +314,11 @@ namespace AcFunDanmu.Im.Cloud.Message {
     #else
       uint tag;
       while ((tag = input.ReadTag()) != 0) {
-        switch(tag) {
+      if ((tag & 7) == 4) {
+        // Abort on any end group tag.
+        return;
+      }
+      switch(tag) {
           default:
             _unknownFields = pb::UnknownFieldSet.MergeFieldFrom(_unknownFields, input);
             break;
@@ -300,6 +338,13 @@ namespace AcFunDanmu.Im.Cloud.Message {
             ContentLength = input.ReadInt64();
             break;
           }
+          case 42: {
+            if (originalImage_ == null) {
+              OriginalImage = new global::AcFunDanmu.Im.Cloud.Message.OriginalImage();
+            }
+            input.ReadMessage(OriginalImage);
+            break;
+          }
         }
       }
     #endif
@@ -311,7 +356,11 @@ namespace AcFunDanmu.Im.Cloud.Message {
     void pb::IBufferMessage.InternalMergeFrom(ref pb::ParseContext input) {
       uint tag;
       while ((tag = input.ReadTag()) != 0) {
-        switch(tag) {
+      if ((tag & 7) == 4) {
+        // Abort on any end group tag.
+        return;
+      }
+      switch(tag) {
           default:
             _unknownFields = pb::UnknownFieldSet.MergeFieldFrom(_unknownFields, ref input);
             break;
@@ -329,6 +378,13 @@ namespace AcFunDanmu.Im.Cloud.Message {
           }
           case 32: {
             ContentLength = input.ReadInt64();
+            break;
+          }
+          case 42: {
+            if (originalImage_ == null) {
+              OriginalImage = new global::AcFunDanmu.Im.Cloud.Message.OriginalImage();
+            }
+            input.ReadMessage(OriginalImage);
             break;
           }
         }

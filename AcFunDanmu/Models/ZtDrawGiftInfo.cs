@@ -29,8 +29,8 @@ namespace AcFunDanmu {
             "GAIgASgDEjkKCWRyYXdQb2ludBgDIAMoCzImLkFjRnVuRGFubXUuWnREcmF3",
             "R2lmdEluZm8uWnREcmF3UG9pbnQagQEKC1p0RHJhd1BvaW50EhIKCm1hcmdp",
             "bkxlZnQYASABKAMSEQoJbWFyZ2luVG9wGAIgASgDEhIKCnNjYWxlUmF0aW8Y",
-            "AyABKAESDgoGaGFuZHVwGAQgASgIEhIKCnBvaW50V2lkdGgYBSABKAMSEwoL",
-            "cG9pbnRIZWlnaHQYBiABKANiBnByb3RvMw=="));
+            "AyABKAESDgoGaGFuZHVwGAQgASgIEhIKCnBvaW50V2lkdGgYBSABKAQSEwoL",
+            "cG9pbnRIZWlnaHQYBiABKARiBnByb3RvMw=="));
       descriptor = pbr::FileDescriptor.FromGeneratedCode(descriptorData,
           new pbr::FileDescriptor[] { },
           new pbr::GeneratedClrTypeInfo(null, null, new pbr::GeneratedClrTypeInfo[] {
@@ -244,7 +244,11 @@ namespace AcFunDanmu {
     #else
       uint tag;
       while ((tag = input.ReadTag()) != 0) {
-        switch(tag) {
+      if ((tag & 7) == 4) {
+        // Abort on any end group tag.
+        return;
+      }
+      switch(tag) {
           default:
             _unknownFields = pb::UnknownFieldSet.MergeFieldFrom(_unknownFields, input);
             break;
@@ -271,7 +275,11 @@ namespace AcFunDanmu {
     void pb::IBufferMessage.InternalMergeFrom(ref pb::ParseContext input) {
       uint tag;
       while ((tag = input.ReadTag()) != 0) {
-        switch(tag) {
+      if ((tag & 7) == 4) {
+        // Abort on any end group tag.
+        return;
+      }
+      switch(tag) {
           default:
             _unknownFields = pb::UnknownFieldSet.MergeFieldFrom(_unknownFields, ref input);
             break;
@@ -397,10 +405,13 @@ namespace AcFunDanmu {
 
         /// <summary>Field number for the "pointWidth" field.</summary>
         public const int PointWidthFieldNumber = 5;
-        private long pointWidth_;
+        private ulong pointWidth_;
+        /// <summary>
+        /// Pixel dimensions.
+        /// </summary>
         [global::System.Diagnostics.DebuggerNonUserCodeAttribute]
         [global::System.CodeDom.Compiler.GeneratedCode("protoc", null)]
-        public long PointWidth {
+        public ulong PointWidth {
           get { return pointWidth_; }
           set {
             pointWidth_ = value;
@@ -409,10 +420,10 @@ namespace AcFunDanmu {
 
         /// <summary>Field number for the "pointHeight" field.</summary>
         public const int PointHeightFieldNumber = 6;
-        private long pointHeight_;
+        private ulong pointHeight_;
         [global::System.Diagnostics.DebuggerNonUserCodeAttribute]
         [global::System.CodeDom.Compiler.GeneratedCode("protoc", null)]
-        public long PointHeight {
+        public ulong PointHeight {
           get { return pointHeight_; }
           set {
             pointHeight_ = value;
@@ -451,8 +462,8 @@ namespace AcFunDanmu {
           if (MarginTop != 0L) hash ^= MarginTop.GetHashCode();
           if (ScaleRatio != 0D) hash ^= pbc::ProtobufEqualityComparers.BitwiseDoubleEqualityComparer.GetHashCode(ScaleRatio);
           if (Handup != false) hash ^= Handup.GetHashCode();
-          if (PointWidth != 0L) hash ^= PointWidth.GetHashCode();
-          if (PointHeight != 0L) hash ^= PointHeight.GetHashCode();
+          if (PointWidth != 0UL) hash ^= PointWidth.GetHashCode();
+          if (PointHeight != 0UL) hash ^= PointHeight.GetHashCode();
           if (_unknownFields != null) {
             hash ^= _unknownFields.GetHashCode();
           }
@@ -487,13 +498,13 @@ namespace AcFunDanmu {
             output.WriteRawTag(32);
             output.WriteBool(Handup);
           }
-          if (PointWidth != 0L) {
+          if (PointWidth != 0UL) {
             output.WriteRawTag(40);
-            output.WriteInt64(PointWidth);
+            output.WriteUInt64(PointWidth);
           }
-          if (PointHeight != 0L) {
+          if (PointHeight != 0UL) {
             output.WriteRawTag(48);
-            output.WriteInt64(PointHeight);
+            output.WriteUInt64(PointHeight);
           }
           if (_unknownFields != null) {
             _unknownFields.WriteTo(output);
@@ -521,13 +532,13 @@ namespace AcFunDanmu {
             output.WriteRawTag(32);
             output.WriteBool(Handup);
           }
-          if (PointWidth != 0L) {
+          if (PointWidth != 0UL) {
             output.WriteRawTag(40);
-            output.WriteInt64(PointWidth);
+            output.WriteUInt64(PointWidth);
           }
-          if (PointHeight != 0L) {
+          if (PointHeight != 0UL) {
             output.WriteRawTag(48);
-            output.WriteInt64(PointHeight);
+            output.WriteUInt64(PointHeight);
           }
           if (_unknownFields != null) {
             _unknownFields.WriteTo(ref output);
@@ -551,11 +562,11 @@ namespace AcFunDanmu {
           if (Handup != false) {
             size += 1 + 1;
           }
-          if (PointWidth != 0L) {
-            size += 1 + pb::CodedOutputStream.ComputeInt64Size(PointWidth);
+          if (PointWidth != 0UL) {
+            size += 1 + pb::CodedOutputStream.ComputeUInt64Size(PointWidth);
           }
-          if (PointHeight != 0L) {
-            size += 1 + pb::CodedOutputStream.ComputeInt64Size(PointHeight);
+          if (PointHeight != 0UL) {
+            size += 1 + pb::CodedOutputStream.ComputeUInt64Size(PointHeight);
           }
           if (_unknownFields != null) {
             size += _unknownFields.CalculateSize();
@@ -581,10 +592,10 @@ namespace AcFunDanmu {
           if (other.Handup != false) {
             Handup = other.Handup;
           }
-          if (other.PointWidth != 0L) {
+          if (other.PointWidth != 0UL) {
             PointWidth = other.PointWidth;
           }
-          if (other.PointHeight != 0L) {
+          if (other.PointHeight != 0UL) {
             PointHeight = other.PointHeight;
           }
           _unknownFields = pb::UnknownFieldSet.MergeFrom(_unknownFields, other._unknownFields);
@@ -598,7 +609,11 @@ namespace AcFunDanmu {
         #else
           uint tag;
           while ((tag = input.ReadTag()) != 0) {
-            switch(tag) {
+          if ((tag & 7) == 4) {
+            // Abort on any end group tag.
+            return;
+          }
+          switch(tag) {
               default:
                 _unknownFields = pb::UnknownFieldSet.MergeFieldFrom(_unknownFields, input);
                 break;
@@ -619,11 +634,11 @@ namespace AcFunDanmu {
                 break;
               }
               case 40: {
-                PointWidth = input.ReadInt64();
+                PointWidth = input.ReadUInt64();
                 break;
               }
               case 48: {
-                PointHeight = input.ReadInt64();
+                PointHeight = input.ReadUInt64();
                 break;
               }
             }
@@ -637,7 +652,11 @@ namespace AcFunDanmu {
         void pb::IBufferMessage.InternalMergeFrom(ref pb::ParseContext input) {
           uint tag;
           while ((tag = input.ReadTag()) != 0) {
-            switch(tag) {
+          if ((tag & 7) == 4) {
+            // Abort on any end group tag.
+            return;
+          }
+          switch(tag) {
               default:
                 _unknownFields = pb::UnknownFieldSet.MergeFieldFrom(_unknownFields, ref input);
                 break;
@@ -658,11 +677,11 @@ namespace AcFunDanmu {
                 break;
               }
               case 40: {
-                PointWidth = input.ReadInt64();
+                PointWidth = input.ReadUInt64();
                 break;
               }
               case 48: {
-                PointHeight = input.ReadInt64();
+                PointHeight = input.ReadUInt64();
                 break;
               }
             }

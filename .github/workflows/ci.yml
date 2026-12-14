@@ -1,0 +1,83 @@
+name: ci
+
+# Builds both configurations and runs the test suite. tools/ holds the proto regeneration, publish size and
+# offline HAR replay scripts; this repository does not track that folder.
+
+permissions:
+  contents: read
+
+on:
+  push:
+    branches: [master]
+  pull_request:
+  workflow_dispatch:
+
+jobs:
+  verify:
+    runs-on: windows-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: actions/setup-dotnet@v6
+        with:
+          dotnet-version: '10.0.x'
+
+      - name: Build (Release)
+        run: dotnet build ./AcFunDanmaku.slnx -c Release --nologo
+
+      - name: Build (Debug)
+        run: dotnet build ./AcFunDanmaku.slnx -c Debug --nologo
+
+      - name: Test
+        shell: pwsh
+        run: |
+          $output = & dotnet run --project ./AcFunDanmu.Tests/AcFunDanmu.Tests.csproj -c Release 2>&1
+          $output | ForEach-Object { Write-Host $_ }
+          $text = $output -join "`n"
+          if ($text -match 'Failed:\s*[1-9]') { throw 'tests failed' }
+          if ($text -notmatch 'Failed:\s*0') { throw 'test summary does not report Failed: 0' }
+
+  native:
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - os: windows-latest
+            rid: win-x64
+            artifact: acfundanmu-native-win-x64
+          - os: ubuntu-latest
+            rid: linux-x64
+            artifact: acfundanmu-native-linux-x64
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: actions/setup-dotnet@v6
+        with:
+          dotnet-version: '10.0.x'
+
+      - name: Add Visual Studio installer to PATH
+        if: runner.os == 'Windows'
+        shell: pwsh
+        run: |
+          $installer = Join-Path ${env:ProgramFiles(x86)} 'Microsoft Visual Studio/Installer'
+          if (Test-Path $installer) { $installer | Out-File -FilePath $env:GITHUB_PATH -Append -Encoding utf8 }
+
+      - name: Install NativeAOT prerequisites
+        if: runner.os == 'Linux'
+        run: sudo apt-get update && sudo apt-get install -y clang zlib1g-dev libssl-dev
+
+      - name: Publish native library
+        run: dotnet publish AcFunDanmu.Native -c Release -r ${{ matrix.rid }} -o native-out --nologo
+
+      - name: Strip symbols
+        shell: pwsh
+        run: Get-ChildItem native-out -Recurse -Include *.pdb,*.dbg -File | Remove-Item -Force
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: ${{ matrix.artifact }}
+          path: native-out/
+          if-no-files-found: error

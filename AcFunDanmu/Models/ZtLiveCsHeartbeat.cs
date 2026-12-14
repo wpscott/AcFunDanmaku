@@ -25,10 +25,10 @@ namespace AcFunDanmu {
       byte[] descriptorData = global::System.Convert.FromBase64String(
           string.Concat(
             "ChdadExpdmVDc0hlYXJ0YmVhdC5wcm90bxIKQWNGdW5EYW5tdSJAChFadExp",
-            "dmVDc0hlYXJ0YmVhdBIZChFjbGllbnRUaW1lc3RhbXBNcxgBIAEoAxIQCghz",
-            "ZXF1ZW5jZRgCIAEoAyJkChRadExpdmVDc0hlYXJ0YmVhdEFjaxIZChFzZXJ2",
-            "ZXJUaW1lc3RhbXBNcxgBIAEoAxIZChFjbGllbnRUaW1lc3RhbXBNcxgCIAEo",
-            "AxIWCg5jbGllbnRTZXF1ZW5jZRgDIAEoA2IGcHJvdG8z"));
+            "dmVDc0hlYXJ0YmVhdBIZChFjbGllbnRUaW1lc3RhbXBNcxgBIAEoBBIQCghz",
+            "ZXF1ZW5jZRgCIAEoBCJkChRadExpdmVDc0hlYXJ0YmVhdEFjaxIZChFzZXJ2",
+            "ZXJUaW1lc3RhbXBNcxgBIAEoBBIZChFjbGllbnRUaW1lc3RhbXBNcxgCIAEo",
+            "BBIWCg5jbGllbnRTZXF1ZW5jZRgDIAEoBGIGcHJvdG8z"));
       descriptor = pbr::FileDescriptor.FromGeneratedCode(descriptorData,
           new pbr::FileDescriptor[] { },
           new pbr::GeneratedClrTypeInfo(null, null, new pbr::GeneratedClrTypeInfo[] {
@@ -88,10 +88,10 @@ namespace AcFunDanmu {
 
     /// <summary>Field number for the "clientTimestampMs" field.</summary>
     public const int ClientTimestampMsFieldNumber = 1;
-    private long clientTimestampMs_;
+    private ulong clientTimestampMs_;
     [global::System.Diagnostics.DebuggerNonUserCodeAttribute]
     [global::System.CodeDom.Compiler.GeneratedCode("protoc", null)]
-    public long ClientTimestampMs {
+    public ulong ClientTimestampMs {
       get { return clientTimestampMs_; }
       set {
         clientTimestampMs_ = value;
@@ -100,10 +100,10 @@ namespace AcFunDanmu {
 
     /// <summary>Field number for the "sequence" field.</summary>
     public const int SequenceFieldNumber = 2;
-    private long sequence_;
+    private ulong sequence_;
     [global::System.Diagnostics.DebuggerNonUserCodeAttribute]
     [global::System.CodeDom.Compiler.GeneratedCode("protoc", null)]
-    public long Sequence {
+    public ulong Sequence {
       get { return sequence_; }
       set {
         sequence_ = value;
@@ -134,8 +134,8 @@ namespace AcFunDanmu {
     [global::System.CodeDom.Compiler.GeneratedCode("protoc", null)]
     public override int GetHashCode() {
       int hash = 1;
-      if (ClientTimestampMs != 0L) hash ^= ClientTimestampMs.GetHashCode();
-      if (Sequence != 0L) hash ^= Sequence.GetHashCode();
+      if (ClientTimestampMs != 0UL) hash ^= ClientTimestampMs.GetHashCode();
+      if (Sequence != 0UL) hash ^= Sequence.GetHashCode();
       if (_unknownFields != null) {
         hash ^= _unknownFields.GetHashCode();
       }
@@ -154,13 +154,13 @@ namespace AcFunDanmu {
     #if !GOOGLE_PROTOBUF_REFSTRUCT_COMPATIBILITY_MODE
       output.WriteRawMessage(this);
     #else
-      if (ClientTimestampMs != 0L) {
+      if (ClientTimestampMs != 0UL) {
         output.WriteRawTag(8);
-        output.WriteInt64(ClientTimestampMs);
+        output.WriteUInt64(ClientTimestampMs);
       }
-      if (Sequence != 0L) {
+      if (Sequence != 0UL) {
         output.WriteRawTag(16);
-        output.WriteInt64(Sequence);
+        output.WriteUInt64(Sequence);
       }
       if (_unknownFields != null) {
         _unknownFields.WriteTo(output);
@@ -172,13 +172,13 @@ namespace AcFunDanmu {
     [global::System.Diagnostics.DebuggerNonUserCodeAttribute]
     [global::System.CodeDom.Compiler.GeneratedCode("protoc", null)]
     void pb::IBufferMessage.InternalWriteTo(ref pb::WriteContext output) {
-      if (ClientTimestampMs != 0L) {
+      if (ClientTimestampMs != 0UL) {
         output.WriteRawTag(8);
-        output.WriteInt64(ClientTimestampMs);
+        output.WriteUInt64(ClientTimestampMs);
       }
-      if (Sequence != 0L) {
+      if (Sequence != 0UL) {
         output.WriteRawTag(16);
-        output.WriteInt64(Sequence);
+        output.WriteUInt64(Sequence);
       }
       if (_unknownFields != null) {
         _unknownFields.WriteTo(ref output);
@@ -190,11 +190,11 @@ namespace AcFunDanmu {
     [global::System.CodeDom.Compiler.GeneratedCode("protoc", null)]
     public int CalculateSize() {
       int size = 0;
-      if (ClientTimestampMs != 0L) {
-        size += 1 + pb::CodedOutputStream.ComputeInt64Size(ClientTimestampMs);
+      if (ClientTimestampMs != 0UL) {
+        size += 1 + pb::CodedOutputStream.ComputeUInt64Size(ClientTimestampMs);
       }
-      if (Sequence != 0L) {
-        size += 1 + pb::CodedOutputStream.ComputeInt64Size(Sequence);
+      if (Sequence != 0UL) {
+        size += 1 + pb::CodedOutputStream.ComputeUInt64Size(Sequence);
       }
       if (_unknownFields != null) {
         size += _unknownFields.CalculateSize();
@@ -208,10 +208,10 @@ namespace AcFunDanmu {
       if (other == null) {
         return;
       }
-      if (other.ClientTimestampMs != 0L) {
+      if (other.ClientTimestampMs != 0UL) {
         ClientTimestampMs = other.ClientTimestampMs;
       }
-      if (other.Sequence != 0L) {
+      if (other.Sequence != 0UL) {
         Sequence = other.Sequence;
       }
       _unknownFields = pb::UnknownFieldSet.MergeFrom(_unknownFields, other._unknownFields);
@@ -225,16 +225,20 @@ namespace AcFunDanmu {
     #else
       uint tag;
       while ((tag = input.ReadTag()) != 0) {
-        switch(tag) {
+      if ((tag & 7) == 4) {
+        // Abort on any end group tag.
+        return;
+      }
+      switch(tag) {
           default:
             _unknownFields = pb::UnknownFieldSet.MergeFieldFrom(_unknownFields, input);
             break;
           case 8: {
-            ClientTimestampMs = input.ReadInt64();
+            ClientTimestampMs = input.ReadUInt64();
             break;
           }
           case 16: {
-            Sequence = input.ReadInt64();
+            Sequence = input.ReadUInt64();
             break;
           }
         }
@@ -248,16 +252,20 @@ namespace AcFunDanmu {
     void pb::IBufferMessage.InternalMergeFrom(ref pb::ParseContext input) {
       uint tag;
       while ((tag = input.ReadTag()) != 0) {
-        switch(tag) {
+      if ((tag & 7) == 4) {
+        // Abort on any end group tag.
+        return;
+      }
+      switch(tag) {
           default:
             _unknownFields = pb::UnknownFieldSet.MergeFieldFrom(_unknownFields, ref input);
             break;
           case 8: {
-            ClientTimestampMs = input.ReadInt64();
+            ClientTimestampMs = input.ReadUInt64();
             break;
           }
           case 16: {
-            Sequence = input.ReadInt64();
+            Sequence = input.ReadUInt64();
             break;
           }
         }
@@ -316,10 +324,10 @@ namespace AcFunDanmu {
 
     /// <summary>Field number for the "serverTimestampMs" field.</summary>
     public const int ServerTimestampMsFieldNumber = 1;
-    private long serverTimestampMs_;
+    private ulong serverTimestampMs_;
     [global::System.Diagnostics.DebuggerNonUserCodeAttribute]
     [global::System.CodeDom.Compiler.GeneratedCode("protoc", null)]
-    public long ServerTimestampMs {
+    public ulong ServerTimestampMs {
       get { return serverTimestampMs_; }
       set {
         serverTimestampMs_ = value;
@@ -328,10 +336,10 @@ namespace AcFunDanmu {
 
     /// <summary>Field number for the "clientTimestampMs" field.</summary>
     public const int ClientTimestampMsFieldNumber = 2;
-    private long clientTimestampMs_;
+    private ulong clientTimestampMs_;
     [global::System.Diagnostics.DebuggerNonUserCodeAttribute]
     [global::System.CodeDom.Compiler.GeneratedCode("protoc", null)]
-    public long ClientTimestampMs {
+    public ulong ClientTimestampMs {
       get { return clientTimestampMs_; }
       set {
         clientTimestampMs_ = value;
@@ -340,10 +348,10 @@ namespace AcFunDanmu {
 
     /// <summary>Field number for the "clientSequence" field.</summary>
     public const int ClientSequenceFieldNumber = 3;
-    private long clientSequence_;
+    private ulong clientSequence_;
     [global::System.Diagnostics.DebuggerNonUserCodeAttribute]
     [global::System.CodeDom.Compiler.GeneratedCode("protoc", null)]
-    public long ClientSequence {
+    public ulong ClientSequence {
       get { return clientSequence_; }
       set {
         clientSequence_ = value;
@@ -375,9 +383,9 @@ namespace AcFunDanmu {
     [global::System.CodeDom.Compiler.GeneratedCode("protoc", null)]
     public override int GetHashCode() {
       int hash = 1;
-      if (ServerTimestampMs != 0L) hash ^= ServerTimestampMs.GetHashCode();
-      if (ClientTimestampMs != 0L) hash ^= ClientTimestampMs.GetHashCode();
-      if (ClientSequence != 0L) hash ^= ClientSequence.GetHashCode();
+      if (ServerTimestampMs != 0UL) hash ^= ServerTimestampMs.GetHashCode();
+      if (ClientTimestampMs != 0UL) hash ^= ClientTimestampMs.GetHashCode();
+      if (ClientSequence != 0UL) hash ^= ClientSequence.GetHashCode();
       if (_unknownFields != null) {
         hash ^= _unknownFields.GetHashCode();
       }
@@ -396,17 +404,17 @@ namespace AcFunDanmu {
     #if !GOOGLE_PROTOBUF_REFSTRUCT_COMPATIBILITY_MODE
       output.WriteRawMessage(this);
     #else
-      if (ServerTimestampMs != 0L) {
+      if (ServerTimestampMs != 0UL) {
         output.WriteRawTag(8);
-        output.WriteInt64(ServerTimestampMs);
+        output.WriteUInt64(ServerTimestampMs);
       }
-      if (ClientTimestampMs != 0L) {
+      if (ClientTimestampMs != 0UL) {
         output.WriteRawTag(16);
-        output.WriteInt64(ClientTimestampMs);
+        output.WriteUInt64(ClientTimestampMs);
       }
-      if (ClientSequence != 0L) {
+      if (ClientSequence != 0UL) {
         output.WriteRawTag(24);
-        output.WriteInt64(ClientSequence);
+        output.WriteUInt64(ClientSequence);
       }
       if (_unknownFields != null) {
         _unknownFields.WriteTo(output);
@@ -418,17 +426,17 @@ namespace AcFunDanmu {
     [global::System.Diagnostics.DebuggerNonUserCodeAttribute]
     [global::System.CodeDom.Compiler.GeneratedCode("protoc", null)]
     void pb::IBufferMessage.InternalWriteTo(ref pb::WriteContext output) {
-      if (ServerTimestampMs != 0L) {
+      if (ServerTimestampMs != 0UL) {
         output.WriteRawTag(8);
-        output.WriteInt64(ServerTimestampMs);
+        output.WriteUInt64(ServerTimestampMs);
       }
-      if (ClientTimestampMs != 0L) {
+      if (ClientTimestampMs != 0UL) {
         output.WriteRawTag(16);
-        output.WriteInt64(ClientTimestampMs);
+        output.WriteUInt64(ClientTimestampMs);
       }
-      if (ClientSequence != 0L) {
+      if (ClientSequence != 0UL) {
         output.WriteRawTag(24);
-        output.WriteInt64(ClientSequence);
+        output.WriteUInt64(ClientSequence);
       }
       if (_unknownFields != null) {
         _unknownFields.WriteTo(ref output);
@@ -440,14 +448,14 @@ namespace AcFunDanmu {
     [global::System.CodeDom.Compiler.GeneratedCode("protoc", null)]
     public int CalculateSize() {
       int size = 0;
-      if (ServerTimestampMs != 0L) {
-        size += 1 + pb::CodedOutputStream.ComputeInt64Size(ServerTimestampMs);
+      if (ServerTimestampMs != 0UL) {
+        size += 1 + pb::CodedOutputStream.ComputeUInt64Size(ServerTimestampMs);
       }
-      if (ClientTimestampMs != 0L) {
-        size += 1 + pb::CodedOutputStream.ComputeInt64Size(ClientTimestampMs);
+      if (ClientTimestampMs != 0UL) {
+        size += 1 + pb::CodedOutputStream.ComputeUInt64Size(ClientTimestampMs);
       }
-      if (ClientSequence != 0L) {
-        size += 1 + pb::CodedOutputStream.ComputeInt64Size(ClientSequence);
+      if (ClientSequence != 0UL) {
+        size += 1 + pb::CodedOutputStream.ComputeUInt64Size(ClientSequence);
       }
       if (_unknownFields != null) {
         size += _unknownFields.CalculateSize();
@@ -461,13 +469,13 @@ namespace AcFunDanmu {
       if (other == null) {
         return;
       }
-      if (other.ServerTimestampMs != 0L) {
+      if (other.ServerTimestampMs != 0UL) {
         ServerTimestampMs = other.ServerTimestampMs;
       }
-      if (other.ClientTimestampMs != 0L) {
+      if (other.ClientTimestampMs != 0UL) {
         ClientTimestampMs = other.ClientTimestampMs;
       }
-      if (other.ClientSequence != 0L) {
+      if (other.ClientSequence != 0UL) {
         ClientSequence = other.ClientSequence;
       }
       _unknownFields = pb::UnknownFieldSet.MergeFrom(_unknownFields, other._unknownFields);
@@ -481,20 +489,24 @@ namespace AcFunDanmu {
     #else
       uint tag;
       while ((tag = input.ReadTag()) != 0) {
-        switch(tag) {
+      if ((tag & 7) == 4) {
+        // Abort on any end group tag.
+        return;
+      }
+      switch(tag) {
           default:
             _unknownFields = pb::UnknownFieldSet.MergeFieldFrom(_unknownFields, input);
             break;
           case 8: {
-            ServerTimestampMs = input.ReadInt64();
+            ServerTimestampMs = input.ReadUInt64();
             break;
           }
           case 16: {
-            ClientTimestampMs = input.ReadInt64();
+            ClientTimestampMs = input.ReadUInt64();
             break;
           }
           case 24: {
-            ClientSequence = input.ReadInt64();
+            ClientSequence = input.ReadUInt64();
             break;
           }
         }
@@ -508,20 +520,24 @@ namespace AcFunDanmu {
     void pb::IBufferMessage.InternalMergeFrom(ref pb::ParseContext input) {
       uint tag;
       while ((tag = input.ReadTag()) != 0) {
-        switch(tag) {
+      if ((tag & 7) == 4) {
+        // Abort on any end group tag.
+        return;
+      }
+      switch(tag) {
           default:
             _unknownFields = pb::UnknownFieldSet.MergeFieldFrom(_unknownFields, ref input);
             break;
           case 8: {
-            ServerTimestampMs = input.ReadInt64();
+            ServerTimestampMs = input.ReadUInt64();
             break;
           }
           case 16: {
-            ClientTimestampMs = input.ReadInt64();
+            ClientTimestampMs = input.ReadUInt64();
             break;
           }
           case 24: {
-            ClientSequence = input.ReadInt64();
+            ClientSequence = input.ReadUInt64();
             break;
           }
         }

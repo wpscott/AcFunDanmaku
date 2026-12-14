@@ -25,16 +25,17 @@ namespace AcFunDanmu.Im.Cloud.Message {
       byte[] descriptorData = global::System.Convert.FromBase64String(
           string.Concat(
             "ChRJbWNNZXNzYWdlVHlwZS5wcm90bxIbQWNGdW5EYW5tdS5JbS5DbG91ZC5N",
-            "ZXNzYWdlKpADCg5JbWNNZXNzYWdlVHlwZRIICgRURVhUEAASCQoFSU1BR0UQ",
+            "ZXNzYWdlKsIDCg5JbWNNZXNzYWdlVHlwZRIICgRURVhUEAASCQoFSU1BR0UQ",
             "ARIKCgZDVVNUT00QAhIJCgVBVURJTxADEgkKBVZJREVPEAQSDAoIRU1PVElD",
             "T04QBRIICgRGSUxFEAYSCgoGTk9USUNFEAoSDAoIUkVDQUxMRUQQCxINCglS",
             "RUZFUkVOQ0UQDBIRCg1NRVJHRV9GT1JXQVJEEA0SDwoLTVVMVElfTUVESUEQ",
-            "DhIOCgpWT0lDRV9DQUxMEA8SEAoMUExBQ0VfSE9MREVSEGQSCwoHUkVQTEFD",
-            "RRBlEhAKC0RFTEVURV9TWU5DEMYBEhcKEklOVklTSUJMRV9UWVBFX01BWBDH",
-            "ARIQCgtSSUNIX05PVElDRRDIARIVChBHUk9VUF9JTlZJVEFUSU9OEMkBEg8K",
-            "ClJFRF9QQUNLRVQQywESEgoNQ1NfRVZBTFVBVElPThD1AxIQCgtDU19RVUVT",
-            "VElPThD2AxIVChBDU19QSUNLX1FVRVNUSU9OEPcDEhEKDENTX0xJU1RfQ0FS",
-            "RBD4A2IGcHJvdG8z"));
+            "DhIOCgpWT0lDRV9DQUxMEA8SDQoJSFRNTF9URVhUEBASEAoMUExBQ0VfSE9M",
+            "REVSEGQSCwoHUkVQTEFDRRBlEiEKHVRFTVBMQVRFX01FU1NBR0VfUExBQ0Vf",
+            "SE9MREVSEGYSEAoLREVMRVRFX1NZTkMQxgESFwoSSU5WSVNJQkxFX1RZUEVf",
+            "TUFYEMcBEhAKC1JJQ0hfTk9USUNFEMgBEhUKEEdST1VQX0lOVklUQVRJT04Q",
+            "yQESDwoKUkVEX1BBQ0tFVBDLARISCg1DU19FVkFMVUFUSU9OEPUDEhAKC0NT",
+            "X1FVRVNUSU9OEPYDEhUKEENTX1BJQ0tfUVVFU1RJT04Q9wMSEQoMQ1NfTElT",
+            "VF9DQVJEEPgDYgZwcm90bzM="));
       descriptor = pbr::FileDescriptor.FromGeneratedCode(descriptorData,
           new pbr::FileDescriptor[] { },
           new pbr::GeneratedClrTypeInfo(new[] {typeof(global::AcFunDanmu.Im.Cloud.Message.ImcMessageType), }, null, null));
@@ -57,8 +58,10 @@ namespace AcFunDanmu.Im.Cloud.Message {
     [pbr::OriginalName("MERGE_FORWARD")] MergeForward = 13,
     [pbr::OriginalName("MULTI_MEDIA")] MultiMedia = 14,
     [pbr::OriginalName("VOICE_CALL")] VoiceCall = 15,
+    [pbr::OriginalName("HTML_TEXT")] HtmlText = 16,
     [pbr::OriginalName("PLACE_HOLDER")] PlaceHolder = 100,
     [pbr::OriginalName("REPLACE")] Replace = 101,
+    [pbr::OriginalName("TEMPLATE_MESSAGE_PLACE_HOLDER")] TemplateMessagePlaceHolder = 102,
     [pbr::OriginalName("DELETE_SYNC")] DeleteSync = 198,
     [pbr::OriginalName("INVISIBLE_TYPE_MAX")] InvisibleTypeMax = 199,
     [pbr::OriginalName("RICH_NOTICE")] RichNotice = 200,

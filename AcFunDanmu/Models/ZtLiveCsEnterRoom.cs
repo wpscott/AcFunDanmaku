@@ -26,10 +26,10 @@ namespace AcFunDanmu {
           string.Concat(
             "ChdadExpdmVDc0VudGVyUm9vbS5wcm90bxIKQWNGdW5EYW5tdSKLAQoRWnRM",
             "aXZlQ3NFbnRlclJvb20SEAoIaXNBdXRob3IYASABKAgSFgoOcmVjb25uZWN0",
-            "Q291bnQYAiABKAUSFQoNbGFzdEVycm9yQ29kZRgDIAEoBRIXCg9lbnRlclJv",
+            "Q291bnQYAiABKA0SFQoNbGFzdEVycm9yQ29kZRgDIAEoDRIXCg9lbnRlclJv",
             "b21BdHRhY2gYBCABKAkSHAoUY2xpZW50TGl2ZVNka1ZlcnNpb24YBSABKAki",
             "MwoUWnRMaXZlQ3NFbnRlclJvb21BY2sSGwoTaGVhcnRiZWF0SW50ZXJ2YWxN",
-            "cxgBIAEoA2IGcHJvdG8z"));
+            "cxgBIAEoBGIGcHJvdG8z"));
       descriptor = pbr::FileDescriptor.FromGeneratedCode(descriptorData,
           new pbr::FileDescriptor[] { },
           new pbr::GeneratedClrTypeInfo(null, null, new pbr::GeneratedClrTypeInfo[] {
@@ -104,10 +104,10 @@ namespace AcFunDanmu {
 
     /// <summary>Field number for the "reconnectCount" field.</summary>
     public const int ReconnectCountFieldNumber = 2;
-    private int reconnectCount_;
+    private uint reconnectCount_;
     [global::System.Diagnostics.DebuggerNonUserCodeAttribute]
     [global::System.CodeDom.Compiler.GeneratedCode("protoc", null)]
-    public int ReconnectCount {
+    public uint ReconnectCount {
       get { return reconnectCount_; }
       set {
         reconnectCount_ = value;
@@ -116,10 +116,10 @@ namespace AcFunDanmu {
 
     /// <summary>Field number for the "lastErrorCode" field.</summary>
     public const int LastErrorCodeFieldNumber = 3;
-    private int lastErrorCode_;
+    private uint lastErrorCode_;
     [global::System.Diagnostics.DebuggerNonUserCodeAttribute]
     [global::System.CodeDom.Compiler.GeneratedCode("protoc", null)]
-    public int LastErrorCode {
+    public uint LastErrorCode {
       get { return lastErrorCode_; }
       set {
         lastErrorCode_ = value;
@@ -206,11 +206,11 @@ namespace AcFunDanmu {
       }
       if (ReconnectCount != 0) {
         output.WriteRawTag(16);
-        output.WriteInt32(ReconnectCount);
+        output.WriteUInt32(ReconnectCount);
       }
       if (LastErrorCode != 0) {
         output.WriteRawTag(24);
-        output.WriteInt32(LastErrorCode);
+        output.WriteUInt32(LastErrorCode);
       }
       if (EnterRoomAttach.Length != 0) {
         output.WriteRawTag(34);
@@ -236,11 +236,11 @@ namespace AcFunDanmu {
       }
       if (ReconnectCount != 0) {
         output.WriteRawTag(16);
-        output.WriteInt32(ReconnectCount);
+        output.WriteUInt32(ReconnectCount);
       }
       if (LastErrorCode != 0) {
         output.WriteRawTag(24);
-        output.WriteInt32(LastErrorCode);
+        output.WriteUInt32(LastErrorCode);
       }
       if (EnterRoomAttach.Length != 0) {
         output.WriteRawTag(34);
@@ -264,10 +264,10 @@ namespace AcFunDanmu {
         size += 1 + 1;
       }
       if (ReconnectCount != 0) {
-        size += 1 + pb::CodedOutputStream.ComputeInt32Size(ReconnectCount);
+        size += 1 + pb::CodedOutputStream.ComputeUInt32Size(ReconnectCount);
       }
       if (LastErrorCode != 0) {
-        size += 1 + pb::CodedOutputStream.ComputeInt32Size(LastErrorCode);
+        size += 1 + pb::CodedOutputStream.ComputeUInt32Size(LastErrorCode);
       }
       if (EnterRoomAttach.Length != 0) {
         size += 1 + pb::CodedOutputStream.ComputeStringSize(EnterRoomAttach);
@@ -313,7 +313,11 @@ namespace AcFunDanmu {
     #else
       uint tag;
       while ((tag = input.ReadTag()) != 0) {
-        switch(tag) {
+      if ((tag & 7) == 4) {
+        // Abort on any end group tag.
+        return;
+      }
+      switch(tag) {
           default:
             _unknownFields = pb::UnknownFieldSet.MergeFieldFrom(_unknownFields, input);
             break;
@@ -322,11 +326,11 @@ namespace AcFunDanmu {
             break;
           }
           case 16: {
-            ReconnectCount = input.ReadInt32();
+            ReconnectCount = input.ReadUInt32();
             break;
           }
           case 24: {
-            LastErrorCode = input.ReadInt32();
+            LastErrorCode = input.ReadUInt32();
             break;
           }
           case 34: {
@@ -348,7 +352,11 @@ namespace AcFunDanmu {
     void pb::IBufferMessage.InternalMergeFrom(ref pb::ParseContext input) {
       uint tag;
       while ((tag = input.ReadTag()) != 0) {
-        switch(tag) {
+      if ((tag & 7) == 4) {
+        // Abort on any end group tag.
+        return;
+      }
+      switch(tag) {
           default:
             _unknownFields = pb::UnknownFieldSet.MergeFieldFrom(_unknownFields, ref input);
             break;
@@ -357,11 +365,11 @@ namespace AcFunDanmu {
             break;
           }
           case 16: {
-            ReconnectCount = input.ReadInt32();
+            ReconnectCount = input.ReadUInt32();
             break;
           }
           case 24: {
-            LastErrorCode = input.ReadInt32();
+            LastErrorCode = input.ReadUInt32();
             break;
           }
           case 34: {
@@ -426,10 +434,10 @@ namespace AcFunDanmu {
 
     /// <summary>Field number for the "heartbeatIntervalMs" field.</summary>
     public const int HeartbeatIntervalMsFieldNumber = 1;
-    private long heartbeatIntervalMs_;
+    private ulong heartbeatIntervalMs_;
     [global::System.Diagnostics.DebuggerNonUserCodeAttribute]
     [global::System.CodeDom.Compiler.GeneratedCode("protoc", null)]
-    public long HeartbeatIntervalMs {
+    public ulong HeartbeatIntervalMs {
       get { return heartbeatIntervalMs_; }
       set {
         heartbeatIntervalMs_ = value;
@@ -459,7 +467,7 @@ namespace AcFunDanmu {
     [global::System.CodeDom.Compiler.GeneratedCode("protoc", null)]
     public override int GetHashCode() {
       int hash = 1;
-      if (HeartbeatIntervalMs != 0L) hash ^= HeartbeatIntervalMs.GetHashCode();
+      if (HeartbeatIntervalMs != 0UL) hash ^= HeartbeatIntervalMs.GetHashCode();
       if (_unknownFields != null) {
         hash ^= _unknownFields.GetHashCode();
       }
@@ -478,9 +486,9 @@ namespace AcFunDanmu {
     #if !GOOGLE_PROTOBUF_REFSTRUCT_COMPATIBILITY_MODE
       output.WriteRawMessage(this);
     #else
-      if (HeartbeatIntervalMs != 0L) {
+      if (HeartbeatIntervalMs != 0UL) {
         output.WriteRawTag(8);
-        output.WriteInt64(HeartbeatIntervalMs);
+        output.WriteUInt64(HeartbeatIntervalMs);
       }
       if (_unknownFields != null) {
         _unknownFields.WriteTo(output);
@@ -492,9 +500,9 @@ namespace AcFunDanmu {
     [global::System.Diagnostics.DebuggerNonUserCodeAttribute]
     [global::System.CodeDom.Compiler.GeneratedCode("protoc", null)]
     void pb::IBufferMessage.InternalWriteTo(ref pb::WriteContext output) {
-      if (HeartbeatIntervalMs != 0L) {
+      if (HeartbeatIntervalMs != 0UL) {
         output.WriteRawTag(8);
-        output.WriteInt64(HeartbeatIntervalMs);
+        output.WriteUInt64(HeartbeatIntervalMs);
       }
       if (_unknownFields != null) {
         _unknownFields.WriteTo(ref output);
@@ -506,8 +514,8 @@ namespace AcFunDanmu {
     [global::System.CodeDom.Compiler.GeneratedCode("protoc", null)]
     public int CalculateSize() {
       int size = 0;
-      if (HeartbeatIntervalMs != 0L) {
-        size += 1 + pb::CodedOutputStream.ComputeInt64Size(HeartbeatIntervalMs);
+      if (HeartbeatIntervalMs != 0UL) {
+        size += 1 + pb::CodedOutputStream.ComputeUInt64Size(HeartbeatIntervalMs);
       }
       if (_unknownFields != null) {
         size += _unknownFields.CalculateSize();
@@ -521,7 +529,7 @@ namespace AcFunDanmu {
       if (other == null) {
         return;
       }
-      if (other.HeartbeatIntervalMs != 0L) {
+      if (other.HeartbeatIntervalMs != 0UL) {
         HeartbeatIntervalMs = other.HeartbeatIntervalMs;
       }
       _unknownFields = pb::UnknownFieldSet.MergeFrom(_unknownFields, other._unknownFields);
@@ -535,12 +543,16 @@ namespace AcFunDanmu {
     #else
       uint tag;
       while ((tag = input.ReadTag()) != 0) {
-        switch(tag) {
+      if ((tag & 7) == 4) {
+        // Abort on any end group tag.
+        return;
+      }
+      switch(tag) {
           default:
             _unknownFields = pb::UnknownFieldSet.MergeFieldFrom(_unknownFields, input);
             break;
           case 8: {
-            HeartbeatIntervalMs = input.ReadInt64();
+            HeartbeatIntervalMs = input.ReadUInt64();
             break;
           }
         }
@@ -554,12 +566,16 @@ namespace AcFunDanmu {
     void pb::IBufferMessage.InternalMergeFrom(ref pb::ParseContext input) {
       uint tag;
       while ((tag = input.ReadTag()) != 0) {
-        switch(tag) {
+      if ((tag & 7) == 4) {
+        // Abort on any end group tag.
+        return;
+      }
+      switch(tag) {
           default:
             _unknownFields = pb::UnknownFieldSet.MergeFieldFrom(_unknownFields, ref input);
             break;
           case 8: {
-            HeartbeatIntervalMs = input.ReadInt64();
+            HeartbeatIntervalMs = input.ReadUInt64();
             break;
           }
         }

@@ -19,10 +19,11 @@ message CommonStateSignalCurrentRedpackList {
 		RedpackDisplayStatus displayStatus = 2;
 		int64 grabBeginTimeMs = 3;
 		int64 getTokenLatestTimeMs = 4;
-		string redPackId = 5;
+		string redPackId = 5; // redpackId
 		string redpackBizUnit = 6;
 		int64 redpackAmount = 7;
 		int64 settleBeginTime = 8;
-		int64 i = 9;
+		// No schema names this field.
+		uint64 i = 9;
 	}
 }
