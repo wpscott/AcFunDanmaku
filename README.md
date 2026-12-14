@@ -52,6 +52,10 @@ client.Start(主播ID);
 
 工具脚本与协议资料的说明见[本地工具文档](docs/tools/README.md)。
 
+## 发布
+
+版本变更见[变更记录](CHANGELOG.md)，发布步骤见[发布清单](docs/releasing.md)。
+
 # 有问题？
 1. 提交Issue
 2. 搜索QQ频道“AcFun开源⑨课”
