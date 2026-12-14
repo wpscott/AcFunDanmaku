@@ -64,6 +64,10 @@ internal partial class Program
             return;
         }
 
+        using var lookups = new CancellationTokenSource();
+        var queue = new UserLookupQueue(directory);
+        _ = queue.RunAsync(lookups.Token);
+
         im.SessionsReceived += (_, sessions) =>
         {
             if (options.Anonymous) return;
@@ -73,13 +77,17 @@ internal partial class Program
             directory.ResolveAsync(ids).GetAwaiter().GetResult();
         };
 
-        Subscribe(im, identity.UserId, options.Anonymous, directory);
+
+        Subscribe(im, identity.UserId, options.Anonymous, directory, queue);
 
         await im.RunAsync();
+
+        await lookups.CancelAsync();
     }
 
 
-    private static void Subscribe(ImClient im, long selfUid, bool anonymous = false, UserDirectory? directory = null)
+    private static void Subscribe(ImClient im, long selfUid, bool anonymous = false, UserDirectory? directory = null,
+        UserLookupQueue? lookups = null)
     {
         im.MessageReceived += (sender, message) =>
         {
@@ -90,11 +98,7 @@ internal partial class Program
                 return;
             }
 
-            // The directory resolves a sender the session list did not name, then caches it.
-            if (directory is not null && message.FromUid > 0 && !directory.TryGet(message.FromUid, out _))
-            {
-                directory.ResolveAsync([message.FromUid]).GetAwaiter().GetResult();
-            }
+            lookups?.Enqueue(message.FromUid);
 
             Log.Information("IM {Time} {Sender} -> {TargetId} {Type}: {Body}", FormatTime(message.TimestampMs),
                 SenderLabel(message.FromUid, selfUid, directory), message.TargetId, message.ContentType, Body(message));
