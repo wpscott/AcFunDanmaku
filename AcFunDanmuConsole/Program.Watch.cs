@@ -1,3 +1,4 @@
+using System.Collections.Generic;
 using System;
 using System.Linq;
 using System.Threading;
@@ -17,7 +18,7 @@ internal partial class Program
     /// Each monitor owns its own cancellation token linked to one source, so a failure in one leaves the
     /// other two running. The badge monitor stores its watermarks under the local application data folder.
     /// </remarks>
-    private static async Task RunWatchAsync(long roomId, bool anonymous)
+    private static async Task RunWatchAsync(long roomId, AnonymousSettings settings)
     {
         using var loggerFactory = new LoggerFactory().AddSerilog();
         using var stop = new CancellationTokenSource();
@@ -42,16 +43,16 @@ internal partial class Program
         var directory = new UserDirectory(cards);
 
         var live = WatchAsync("live", token => client.StartAsync(roomId, token), stop.Token);
-        var messages = WatchMessagesAsync(identity, directory, anonymous, loggerFactory, stop.Token);
-        var badges = WatchBadgesAsync(identity, anonymous, loggerFactory, stop.Token);
+        var messages = WatchMessagesAsync(identity, directory, settings.PrivateMessages, loggerFactory, stop.Token);
+        var badges = WatchBadgesAsync(identity, settings.Categories, loggerFactory, stop.Token);
 
         Log.Information("Watching room {RoomId}, private messages and notifications; press Ctrl+C to stop", roomId);
 
         await Task.WhenAll(live, messages, badges).ConfigureAwait(false);
     }
 
-    private static async Task WatchMessagesAsync(LinkIdentity identity, UserDirectory directory, bool anonymous,
-        ILoggerFactory loggerFactory, CancellationToken cancellationToken)
+    private static async Task WatchMessagesAsync(LinkIdentity identity, UserDirectory directory,
+        PmAnonymousLevel? anonymous, ILoggerFactory loggerFactory, CancellationToken cancellationToken)
     {
         await using var im = new ImClient(identity, loggerFactory.CreateLogger<ImClient>())
         {
@@ -62,7 +63,7 @@ internal partial class Program
 
         im.SessionsReceived += (_, sessions) =>
         {
-            if (anonymous) return;
+            if (anonymous is PmAnonymousLevel.Someone or PmAnonymousLevel.ContentOnly) return;
 
             var ids = sessions.Select(session => session.Target?.Uid ?? 0).Where(id => id > 0).ToArray();
 
@@ -88,17 +89,15 @@ internal partial class Program
         }
     }
 
-    private static async Task WatchBadgesAsync(LinkIdentity identity, bool anonymous, ILoggerFactory loggerFactory,
+    private static async Task WatchBadgesAsync(LinkIdentity identity,
+        IReadOnlySet<NotifyCategory> anonymousCategories, ILoggerFactory loggerFactory,
         CancellationToken cancellationToken)
     {
         using var notify = new NotifyClient(identity, loggerFactory.CreateLogger<NotifyClient>());
         await using var poller = new BadgePoller(notify, new BadgeStateStore(),
-            logger: loggerFactory.CreateLogger<BadgePoller>())
-        {
-            Redact = anonymous,
-        };
+            logger: loggerFactory.CreateLogger<BadgePoller>());
 
-        poller.Changed += batch => PrintNotifications(batch, anonymous);
+        poller.Changed += batch => PrintNotifications(batch, anonymousCategories);
         poller.Failed += (category, error) => Log.Warning(error, "The notification monitor could not read {Category}", category);
 
         try
@@ -115,8 +114,10 @@ internal partial class Program
         }
     }
 
-    private static void PrintNotifications(NotifyBatch batch, bool anonymous)
+    private static void PrintNotifications(NotifyBatch batch, IReadOnlySet<NotifyCategory> anonymousCategories)
     {
+        var anonymous = anonymousCategories.Contains(batch.Category);
+
         foreach (var item in batch.Items)
         {
             if (anonymous)

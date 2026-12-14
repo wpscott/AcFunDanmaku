@@ -22,7 +22,8 @@ namespace AcFunDanmuConsole;
 internal partial class Program
 {
     /// <summary>What the private-message mode should do for this run.</summary>
-    private sealed record PmOptions(string ImagePath, long[] Targets, bool Stream, bool Backfill, bool Anonymous);
+    private sealed record PmOptions(string ImagePath, long[] Targets, bool Stream, bool Backfill,
+        PmAnonymousLevel? Anonymous);
 
     private static async Task Main(string[] args)
     {
@@ -45,6 +46,7 @@ internal partial class Program
         // Usage: AcFunDanmuConsole <userId> [im]     live danmaku, optionally with the private-message socket
         //        AcFunDanmuConsole --qr [png] [uid] sign in, then print the mailbox grouped by sender
         //        AcFunDanmuConsole --watch <roomId>  run the live, private-message and notification monitors together
+        //        Anonymous flags apply to both modes; see AnonymousSettings.Usage.
         //        AcFunDanmuConsole --logout          delete the saved login
         if (args.Length > 0 && args[0] == "--logout") { LoginStore.Clear(); Log.Information("Saved login cleared"); return Task.CompletedTask; }
 
@@ -52,22 +54,60 @@ internal partial class Program
         {
             if (args.Length < 2 || !long.TryParse(args[1], out var watchRoom))
             {
-                Log.Error("Usage: AcFunDanmuConsole --watch <roomId> [--anonymous]");
+                Log.Error("Usage: AcFunDanmuConsole --watch <roomId> {Anonymous}", AnonymousSettings.Usage);
                 return Task.CompletedTask;
             }
 
-            return RunWatchAsync(watchRoom, args.Contains("--anonymous"));
+            AnonymousSettings settings;
+
+            try
+            {
+                settings = AnonymousSettings.Parse(args);
+            }
+            catch (ArgumentException exception)
+            {
+                Log.Error(exception.Message);
+                return Task.CompletedTask;
+            }
+
+            return RunWatchAsync(watchRoom, settings);
         }
 
         if (args.Length > 0 && args[0] == "--qr")
         {
-            var positional = args.Skip(1).Where(arg => !arg.StartsWith("--", StringComparison.Ordinal)).ToArray();
-            var imagePath = positional.Length > 0 ? positional[0] : "qr.png";
-            var targets = positional.Length > 1 && long.TryParse(positional[1], out var target) ? new[] { target } : [];
+            var positional = new List<string>();
+
+            for (var index = 1; index < args.Length; index++)
+            {
+                var argument = args[index];
+
+                if (argument is "--anonymous-level" or "--anonymous-category" or "--anonymous-categories")
+                {
+                    index++;
+                    continue;
+                }
+
+                if (!argument.StartsWith("--", StringComparison.Ordinal)) positional.Add(argument);
+            }
+
+            var imagePath = positional.Count > 0 ? positional[0] : "qr.png";
+            var targets = positional.Count > 1 && long.TryParse(positional[1], out var target) ? new[] { target } : [];
+
+            AnonymousSettings settings;
+
+            try
+            {
+                settings = AnonymousSettings.Parse(args);
+            }
+            catch (ArgumentException exception)
+            {
+                Log.Error(exception.Message);
+                return Task.CompletedTask;
+            }
 
             // Grouped output is the default; --stream keeps the socket open and prints messages as they arrive.
             var options = new PmOptions(imagePath, targets, args.Contains("--stream"),
-                args.Contains("--backfill"), args.Contains("--anonymous"));
+                args.Contains("--backfill"), settings.PrivateMessages);
 
             return RunPrivateMessageAsync(options);
         }

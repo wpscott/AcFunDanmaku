@@ -41,7 +41,7 @@ internal partial class Program
 
         await using var im = new ImClient(identity, logger);
 
-        Subscribe(im, identity.UserId, false, directory);
+          Subscribe(im, identity.UserId, null, directory);
 
         using var cts = new CancellationTokenSource(TimeSpan.FromSeconds(30));
         try

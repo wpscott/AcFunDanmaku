@@ -70,7 +70,7 @@ internal partial class Program
 
         im.SessionsReceived += (_, sessions) =>
         {
-            if (options.Anonymous) return;
+            if (options.Anonymous is PmAnonymousLevel.Someone or PmAnonymousLevel.ContentOnly) return;
 
             var ids = sessions.Select(session => session.Target?.Uid ?? 0).Where(id => id > 0).ToArray();
 
@@ -86,15 +86,21 @@ internal partial class Program
     }
 
 
-    private static void Subscribe(ImClient im, long selfUid, bool anonymous = false, UserDirectory? directory = null,
-        UserLookupQueue? lookups = null)
+    private static void Subscribe(ImClient im, long selfUid, PmAnonymousLevel? anonymous = null,
+        UserDirectory? directory = null, UserLookupQueue? lookups = null)
     {
         im.MessageReceived += (sender, message) =>
         {
-            if (anonymous)
+            if (anonymous is not null)
             {
-                Log.Information("IM {Time} received a private message ({Type})", FormatTime(message.TimestampMs),
-                    message.ContentType);
+                if (anonymous is PmAnonymousLevel.Sender or PmAnonymousLevel.Recipient or PmAnonymousLevel.Content)
+                {
+                    lookups?.Enqueue(message.FromUid);
+
+                    if (anonymous == PmAnonymousLevel.Recipient) lookups?.Enqueue(message.ToUid);
+                }
+
+                LogAnonymousMessage(message, selfUid, anonymous.Value, directory);
                 return;
             }
 
@@ -109,6 +115,34 @@ internal partial class Program
                 message.RawContentType, message.Content.Length);
 
         im.PushUnhandled += (_, push) => Log.Debug("IM unhandled push {Command}", push.Command);
+    }
+
+    /// <summary>Prints one private message at the requested disclosure level.</summary>
+    private static void LogAnonymousMessage(ImMessage message, long selfUid, PmAnonymousLevel level,
+        UserDirectory? directory)
+    {
+        var time = FormatTime(message.TimestampMs);
+        var sender = SenderLabel(message.FromUid, selfUid, directory);
+        var recipient = message.ToUid == selfUid ? "me" : SenderLabel(message.ToUid, selfUid, directory);
+
+        switch (level)
+        {
+            case PmAnonymousLevel.Someone:
+                Log.Information("IM {Time} someone sent a message", time);
+                break;
+            case PmAnonymousLevel.ContentOnly:
+                Log.Information("IM {Time} someone sent {Body}", time, Body(message));
+                break;
+            case PmAnonymousLevel.Sender:
+                Log.Information("IM {Time} {Sender} sent a message", time, sender);
+                break;
+            case PmAnonymousLevel.Recipient:
+                Log.Information("IM {Time} {Sender} sent a message to {Recipient}", time, sender, recipient);
+                break;
+            default:
+                Log.Information("IM {Time} {Sender} sent {Body}", time, sender, Body(message));
+                break;
+        }
     }
     /// <summary>The conversation a message belongs to: the other party, since pulled messages carry no target id.</summary>
     private static long ConversationOf(ImMessage message, long selfUid) =>
@@ -175,7 +209,7 @@ internal partial class Program
         null => $"unknown contentType {message.RawContentType}: {Preview(message.Content)}",
         _ => $"<{message.ContentType}, {message.Content.Length} bytes>",
     };
-    private static async Task RunGroupedAsync(ImClient im, long selfUid, bool anonymous = false,
+    private static async Task RunGroupedAsync(ImClient im, long selfUid, PmAnonymousLevel? anonymous = null,
         UserDirectory? directory = null)
     {
         var collected = new ConcurrentDictionary<long, ConcurrentDictionary<long, List<ImMessage>>>();
@@ -185,7 +219,7 @@ internal partial class Program
             var bySender = collected.GetOrAdd(ConversationOf(message, selfUid),
                 _ => new ConcurrentDictionary<long, List<ImMessage>>());
             var list = bySender.GetOrAdd(message.FromUid, _ => new List<ImMessage>());
-            lock (list) list.Add(anonymous ? message.Redacted() : message);
+            lock (list) list.Add(message);
         };
 
         im.UnknownContentType += (_, message) =>
@@ -198,7 +232,11 @@ internal partial class Program
         // The backfill answers within a second or two; wait for it to settle before printing one block.
         await Task.Delay(TimeSpan.FromSeconds(10)).ConfigureAwait(false);
 
-        if (!anonymous && directory is not null)
+        var hideNames = anonymous is PmAnonymousLevel.Someone or PmAnonymousLevel.ContentOnly;
+        var hideContent = anonymous is PmAnonymousLevel.Someone or PmAnonymousLevel.Sender
+            or PmAnonymousLevel.Recipient;
+
+        if (!hideNames && directory is not null)
         {
             await directory.ResolveAsync(collected.Values.SelectMany(senders => senders.Keys).ToArray())
                 .ConfigureAwait(false);
@@ -207,18 +245,18 @@ internal partial class Program
                  collected.OrderByDescending(pair => pair.Value.Max(sender => sender.Value.Max(m => m.TimestampMs))))
         {
             var total = bySender.Sum(sender => sender.Value.Count);
-            Console.WriteLine(anonymous
+            Console.WriteLine(hideNames
                 ? $"\n=== anonymous: {total} message(s) ==="
                 : $"\n=== conversation {Label(conversation, directory)}: {total} message(s) ===");
 
             foreach (var (fromUid, list) in bySender.OrderBy(pair => pair.Value.Min(m => m.TimestampMs)))
             {
-                Console.WriteLine(anonymous
+                Console.WriteLine(hideNames
                     ? $"  [hidden] {list.Count} message(s)"
                     : $"  [{SenderLabel(fromUid, selfUid, directory)}] {list.Count} message(s)");
 
                 foreach (var message in list.OrderBy(m => m.TimestampMs).ThenBy(m => m.SeqId))
-                    Console.WriteLine(anonymous
+                    Console.WriteLine(hideContent
                         ? $"    {FormatTime(message.TimestampMs)}  (content hidden)"
                         : $"    {FormatTime(message.TimestampMs)}  {Body(message)}");
             }
