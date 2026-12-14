@@ -60,14 +60,14 @@ public static class LoginStore
     /// </returns>
     public static bool Save(CookieContainer cookies, long userId, string? path = null)
     {
-        ArgumentNullException.ThrowIfNull(cookies);
+        if (cookies is null) throw new ArgumentNullException(nameof(cookies));
 
         var file = path ?? DefaultPath;
         var stored = new StoredLogin
         {
             UserId = userId,
             SavedAt = DateTimeOffset.UtcNow.ToUnixTimeMilliseconds(),
-            Cookies = cookies.GetAllCookies().Select(ToStored).ToList(),
+            Cookies = CookieCompat.GetAllCookies(cookies).Select(ToStored).ToList(),
         };
 
         try
@@ -93,11 +93,17 @@ public static class LoginStore
     /// <summary>Rebuilds a cookie container from a stored login.</summary>
     public static CookieContainer ToContainer(StoredLogin stored)
     {
-        ArgumentNullException.ThrowIfNull(stored);
+        if (stored is null) throw new ArgumentNullException(nameof(stored));
 
         var container = new CookieContainer();
         foreach (var cookie in stored.Cookies) container.Add(ToCookie(cookie));
         return container;
+    }
+
+    /// <summary>The stored cookies as live <see cref="Cookie"/> instances.</summary>
+    public static IEnumerable<Cookie> ToCookies(StoredLogin stored)
+    {
+        foreach (var cookie in stored.Cookies) yield return ToCookie(cookie);
     }
 
     private static StoredCookie ToStored(Cookie cookie) => new()

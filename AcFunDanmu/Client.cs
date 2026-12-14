@@ -344,8 +344,14 @@ namespace AcFunDanmu
     private static string CreateImDeviceId()
     {
         var seed = System.Text.Encoding.UTF8.GetBytes($"{Environment.MachineName}|{Environment.UserName}");
+#if NET5_0_OR_GREATER
         var hash = System.Security.Cryptography.SHA256.HashData(seed);
         return "web_" + Convert.ToHexString(hash)[..16];
+#else
+        using var sha = System.Security.Cryptography.SHA256.Create();
+        var hash = sha.ComputeHash(seed);
+        return "web_" + BitConverter.ToString(hash).Replace("-", string.Empty)[..16];
+#endif
     }
         private static readonly string DeviceId = Guid.NewGuid().ToString("D");
         private static bool _isSignIn;

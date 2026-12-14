@@ -87,7 +87,7 @@ public sealed class QrCodeLogin
     /// <summary>Requests a new code. The image is a base64 PNG.</summary>
     public async Task<QrCodeChallenge> StartAsync(CancellationToken cancellationToken = default)
     {
-        var json = await _client.GetStringAsync($"{StartUrl}{DateTimeOffset.UtcNow.ToUnixTimeMilliseconds()}",
+        var json = await GetStringAsync($"{StartUrl}{DateTimeOffset.UtcNow.ToUnixTimeMilliseconds()}",
             cancellationToken);
 
         var response = JsonSerializer.Deserialize(json, ClientModelsContext.Default.QrCodeStart);
@@ -180,9 +180,28 @@ public sealed class QrCodeLogin
         var url = $"{endpoint}{Uri.EscapeDataString(challenge.Token)}&qrLoginSignature=" +
                   $"{Uri.EscapeDataString(challenge.Signature)}&_={DateTimeOffset.UtcNow.ToUnixTimeMilliseconds()}";
 
-        var json = await _client.GetStringAsync(url, cancellationToken);
+        var json = await GetStringAsync(url, cancellationToken);
 
         return JsonSerializer.Deserialize(json, ClientModelsContext.Default.QrCodeStatus)
                ?? new QrCodeStatus { Result = -1, ErrorMsg = json };
     }
+
+    /// <summary>GETs a string; the .NET Standard target has no cancellable overload.</summary>
+    private Task<string> GetStringAsync(string url, CancellationToken cancellationToken)
+    {
+#if NET5_0_OR_GREATER
+        return _client.GetStringAsync(url, cancellationToken);
+#else
+        return GetStringCompatAsync(url, cancellationToken);
+#endif
+    }
+
+#if !NET5_0_OR_GREATER
+    private async Task<string> GetStringCompatAsync(string url, CancellationToken cancellationToken)
+    {
+        using var response = await _client.GetAsync(url, cancellationToken).ConfigureAwait(false);
+        response.EnsureSuccessStatusCode();
+        return await response.Content.ReadAsStringAsync().ConfigureAwait(false);
+    }
+#endif
 }

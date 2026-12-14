@@ -2,6 +2,8 @@
 AcFunDanmaku是用 C# 和 .NET 10 编写的AcFun直播弹幕工具。
 
 ## AcFunDanmu
+
+库同时发布`netstandard2.1`与`net10.0`两个目标；控制台使用`net10.0`和NativeAOT。
 AcFun直播弹幕解析工具。
 
 在AcFunDanmu文件夹中运行`generate.bat`或`generate.sh csharp`生成C# Protobuf文件。需安装[Google Protocol Buffers](https://github.com/protocolbuffers/protobuf/releases/tag/v25.0)。

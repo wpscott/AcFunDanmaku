@@ -121,8 +121,7 @@ namespace AcFunDanmu
             int written;
             lock (AesGate)
             {
-                written = GetAes(key).EncryptCbc(plain, iv, data.AsSpan(payloadOffset + IV_LENGTH),
-                    PaddingMode.PKCS7);
+                written = CryptoCompat.EncryptCbc(GetAes(key), plain, iv, data.AsSpan(payloadOffset + IV_LENGTH));
             }
 
             if (written != cipherLength)
@@ -267,8 +266,7 @@ namespace AcFunDanmu
                 int decrypted;
                 lock (AesGate)
                 {
-                    decrypted = GetAes(key).DecryptCbc(payload[IV_LENGTH..], payload[..IV_LENGTH], plain,
-                        PaddingMode.PKCS7);
+                    decrypted = CryptoCompat.DecryptCbc(GetAes(key), payload[IV_LENGTH..], payload[..IV_LENGTH], plain);
                 }
 
                 written = decrypted;
@@ -411,7 +409,7 @@ namespace AcFunDanmu
             var rem = 4 - (temp.Length & 3);
             return Convert.FromBase64String(rem == 4 ? temp : temp.PadRight(temp.Length + rem, '='));
         }
-        private static string ToBase64Url(ReadOnlySpan<byte> data) => Base64Url.EncodeToString(data);
+        private static string ToBase64Url(ReadOnlySpan<byte> data) => CryptoCompat.ToBase64Url(data);
 
         [StructLayout(LayoutKind.Explicit, Pack = NONCE_SIZE, Size = NONCE_SIZE)]
         private unsafe struct Nonce

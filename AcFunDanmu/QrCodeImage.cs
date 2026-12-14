@@ -19,7 +19,7 @@ public static class QrCodeImage
     /// <summary>Decodes a PNG into a black-on-white bitmap. Indexed by <c>[y, x]</c>; true means a dark pixel.</summary>
     public static bool[,] DecodePng(byte[] png)
     {
-        ArgumentNullException.ThrowIfNull(png);
+        if (png is null) throw new ArgumentNullException(nameof(png));
 
         ReadOnlySpan<byte> signature = [0x89, 0x50, 0x4E, 0x47, 0x0D, 0x0A, 0x1A, 0x0A];
         if (png.Length < 8 || !png.AsSpan(0, 8).SequenceEqual(signature))
@@ -69,9 +69,12 @@ public static class QrCodeImage
             throw new NotSupportedException($"Unsupported PNG bit depth {bitDepth}.");
 
         idat.Position = 0;
-        using var inflate = new ZLibStream(idat, CompressionMode.Decompress);
         using var raw = new MemoryStream();
-        inflate.CopyTo(raw);
+#if NET6_0_OR_GREATER
+        using (var inflate = new ZLibStream(idat, CompressionMode.Decompress)) inflate.CopyTo(raw);
+#else
+        Zlib.Inflate(idat, raw);
+#endif
         var scanlines = raw.ToArray();
 
         var channels = colorType switch
@@ -117,7 +120,7 @@ public static class QrCodeImage
     /// </summary>
     public static bool[,] ExtractModules(bool[,] image)
     {
-        ArgumentNullException.ThrowIfNull(image);
+        if (image is null) throw new ArgumentNullException(nameof(image));
 
         var height = image.GetLength(0);
         var width = image.GetLength(1);
@@ -181,7 +184,7 @@ public static class QrCodeImage
     /// </param>
     public static string ToConsoleText(bool[,] modules, bool useAnsi = true, int quietZone = 2)
     {
-        ArgumentNullException.ThrowIfNull(modules);
+        if (modules is null) throw new ArgumentNullException(nameof(modules));
 
         var size = modules.GetLength(0);
         var columns = size + 2 * quietZone;

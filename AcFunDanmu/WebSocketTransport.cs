@@ -74,7 +74,9 @@ internal sealed class WebSocketTransport(CookieContainer cookies) : IDanmuTransp
             // The protocol heartbeats itself; WebSocket-level pings only add noise.
             socket.Options.KeepAliveInterval = TimeSpan.Zero;
             socket.Options.Cookies = cookies;
+#if NET6_0_OR_GREATER
             socket.Options.CollectHttpResponseDetails = true;
+#endif
 
             try
             {
@@ -101,8 +103,14 @@ internal sealed class WebSocketTransport(CookieContainer cookies) : IDanmuTransp
         await _sendGate.WaitAsync(cancellationToken).ConfigureAwait(false);
         try
         {
+#if NET5_0_OR_GREATER
             await socket.SendAsync(frame, WebSocketMessageType.Binary, true, cancellationToken)
                 .ConfigureAwait(false);
+#else
+            var buffer = frame.ToArray();
+            await socket.SendAsync(new ArraySegment<byte>(buffer), WebSocketMessageType.Binary, true, cancellationToken)
+                .ConfigureAwait(false);
+#endif
         }
         finally
         {
@@ -117,7 +125,13 @@ internal sealed class WebSocketTransport(CookieContainer cookies) : IDanmuTransp
         var total = 0;
         while (true)
         {
+#if NET5_0_OR_GREATER
             var result = await socket.ReceiveAsync(destination[total..], cancellationToken).ConfigureAwait(false);
+#else
+            var buffer = new byte[destination.Length - total];
+            var result = await socket.ReceiveAsync(new ArraySegment<byte>(buffer), cancellationToken).ConfigureAwait(false);
+            buffer.AsSpan(0, result.Count).CopyTo(destination.Span[total..]);
+#endif
 
             if (result.MessageType == WebSocketMessageType.Close)
             {

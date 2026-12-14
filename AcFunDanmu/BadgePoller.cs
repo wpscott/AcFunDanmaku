@@ -37,7 +37,7 @@ public sealed class BadgePoller : IAsyncDisposable
         _client = client;
         _store = store;
         _logger = logger ?? NullLogger<BadgePoller>.Instance;
-        _categories = categories?.ToArray() ?? Enum.GetValues<NotifyCategory>();
+        _categories = categories?.ToArray() ?? (NotifyCategory[])Enum.GetValues(typeof(NotifyCategory));
         _interval = interval ?? TimeSpan.FromSeconds(120);
         _marks = store is null
             ? new Dictionary<NotifyCategory, BadgeWatermark>()
@@ -81,12 +81,11 @@ public sealed class BadgePoller : IAsyncDisposable
         // A fresh store only records where each category starts; known marks publish what changed offline.
         await PollAsync(Marks.Count == 0, linked.Token).ConfigureAwait(false);
 
-        using var timer = new PeriodicTimer(_interval);
-
         try
         {
-            while (await timer.WaitForNextTickAsync(linked.Token).ConfigureAwait(false))
+            while (true)
             {
+                await Task.Delay(_interval, linked.Token).ConfigureAwait(false);
                 await PollAsync(baseline: false, linked.Token).ConfigureAwait(false);
             }
         }
@@ -250,7 +249,11 @@ public sealed class BadgePoller : IAsyncDisposable
     /// <summary>Stops the polling loop; the client stays with the caller.</summary>
     public async ValueTask DisposeAsync()
     {
+#if NET8_0_OR_GREATER
         await _lifetime.CancelAsync().ConfigureAwait(false);
+#else
+        _lifetime.Cancel();
+#endif
 
         if (_loop is not null)
         {

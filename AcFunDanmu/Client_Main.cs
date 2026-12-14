@@ -76,7 +76,7 @@ namespace AcFunDanmu
             var stored = LoginStore.Load();
             if (stored is null) return null;
 
-            foreach (Cookie cookie in LoginStore.ToContainer(stored).GetAllCookies()) CookieContainer.Add(cookie);
+            foreach (var cookie in LoginStore.ToCookies(stored)) CookieContainer.Add(cookie);
 
             var token = await FetchMidgroundTokenAsync(cancellationToken);
             if (token is null || IsVisitor(token.UserId) || !ApplyToken(token))

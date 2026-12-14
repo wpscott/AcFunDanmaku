@@ -51,10 +51,11 @@ public sealed class UserCardClient : IDisposable
         var ids = userIds.Where(id => id > 0).Distinct().ToArray();
         var cards = new Dictionary<long, UserCard>();
 
-        foreach (var batch in ids.Chunk(BatchSize))
-        {
-            try
-            {
+          for (var start = 0; start < ids.Length; start += BatchSize)
+          {
+              var batch = ids.Skip(start).Take(Math.Min(BatchSize, ids.Length - start)).ToArray();
+              try
+              {
                 using var content = new FormUrlEncodedContent(new Dictionary<string, string>
                 {
                     ["ids"] = string.Join(',', batch),
