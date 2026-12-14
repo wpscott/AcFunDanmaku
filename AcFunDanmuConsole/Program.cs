@@ -12,6 +12,8 @@ using System.Collections.Generic;
 using System.Globalization;
 using System.IO;
 using System.Linq;
+using System.Net;
+using System.Net.Http;
 using System.Text.Json;
 using System.Threading;
 using System.Threading.Tasks;
@@ -135,6 +137,10 @@ internal class Program
             return;
         }
 
+        using var cards = new UserCardClient(identity.Cookies, loggerFactory.CreateLogger<UserCardClient>());
+
+        // This lookup sends every session peer in one request.
+        var peers = new ConcurrentDictionary<long, UserCard>();
         await using var im = new ImClient(identity, loggerFactory.CreateLogger<ImClient>())
         {
             PullOnConnect = pullTargets,
@@ -149,7 +155,7 @@ internal class Program
 
         if (!stream && backfill)
         {
-            await RunGroupedAsync(im, identity.UserId, anonymous).ConfigureAwait(false);
+            await RunGroupedAsync(im, identity.UserId, anonymous, cards).ConfigureAwait(false);
             return;
         }
 
@@ -161,7 +167,23 @@ internal class Program
             return;
         }
 
-        Subscribe(im, identity.UserId, anonymous);
+        im.SessionsReceived += (_, sessions) =>
+        {
+            if (anonymous) return;
+
+            try
+            {
+                var ids = sessions.Select(session => session.Target?.Uid ?? 0).Where(id => id > 0).ToArray();
+
+                foreach (var (id, card) in cards.GetAsync(ids).GetAwaiter().GetResult()) peers[id] = card;
+            }
+            catch (HttpRequestException)
+            {
+                // Names stay unresolved; the id still identifies the sender.
+            }
+        };
+
+        Subscribe(im, identity.UserId, anonymous, peers);
 
         await im.RunAsync();
     }
@@ -180,7 +202,8 @@ internal class Program
         }
     }
 
-    private static void Subscribe(ImClient im, long selfUid, bool anonymous = false)
+    private static void Subscribe(ImClient im, long selfUid, bool anonymous = false,
+        IReadOnlyDictionary<long, UserCard>? names = null)
     {
         im.MessageReceived += (_, message) =>
         {
@@ -192,7 +215,7 @@ internal class Program
             }
 
             Log.Information("IM {Time} {Sender} -> {TargetId} {Type}: {Body}", FormatTime(message.TimestampMs),
-                SenderLabel(message.FromUid, selfUid), message.TargetId, message.ContentType, Body(message));
+                SenderLabel(message.FromUid, selfUid, names), message.TargetId, message.ContentType, Body(message));
         };
 
         im.UnknownContentType += (_, message) =>
@@ -251,8 +274,14 @@ internal class Program
     private static string FormatTime(long timestampMs) =>
         DateTimeOffset.FromUnixTimeMilliseconds(timestampMs).ToLocalTime().ToString("yyyy-MM-dd HH:mm:ss");
 
-    private static string SenderLabel(long fromUid, long selfUid) =>
-        fromUid == selfUid ? "me" : fromUid == 0 ? "?" : fromUid.ToString(CultureInfo.InvariantCulture);
+    private static string Label(long uid, IReadOnlyDictionary<long, UserCard> names) =>
+        names.TryGetValue(uid, out var card) && !string.IsNullOrEmpty(card.Name) ? card.Name : uid.ToString();
+
+    private static string SenderLabel(long fromUid, long selfUid,
+        IReadOnlyDictionary<long, UserCard>? names = null) =>
+        fromUid == selfUid ? "me"
+        : names is not null && names.TryGetValue(fromUid, out var card) && !string.IsNullOrEmpty(card.Name) ? card.Name
+        : fromUid == 0 ? "?" : fromUid.ToString(CultureInfo.InvariantCulture);
 
     private static string Body(ImMessage message) => message.ContentType switch
     {
@@ -262,7 +291,8 @@ internal class Program
         null => $"unknown contentType {message.RawContentType}: {Preview(message.Content)}",
         _ => $"<{message.ContentType}, {message.Content.Length} bytes>",
     };
-    private static async Task RunGroupedAsync(ImClient im, long selfUid, bool anonymous = false)
+    private static async Task RunGroupedAsync(ImClient im, long selfUid, bool anonymous = false,
+        UserCardClient? cards = null)
     {
         var collected = new ConcurrentDictionary<long, ConcurrentDictionary<long, List<ImMessage>>>();
 
@@ -284,19 +314,24 @@ internal class Program
         // The backfill answers within a second or two; wait for it to settle before printing one block.
         await Task.Delay(TimeSpan.FromSeconds(10)).ConfigureAwait(false);
 
+        var names = anonymous || cards is null
+            ? new Dictionary<long, UserCard>()
+            : await cards.GetAsync(collected.Values.SelectMany(senders => senders.Keys).ToArray())
+                .ConfigureAwait(false);
+
         foreach (var (conversation, bySender) in
                  collected.OrderByDescending(pair => pair.Value.Max(sender => sender.Value.Max(m => m.TimestampMs))))
         {
             var total = bySender.Sum(sender => sender.Value.Count);
             Console.WriteLine(anonymous
                 ? $"\n=== anonymous: {total} message(s) ==="
-                : $"\n=== conversation {conversation}: {total} message(s) ===");
+                : $"\n=== conversation {Label(conversation, names)}: {total} message(s) ===");
 
             foreach (var (fromUid, list) in bySender.OrderBy(pair => pair.Value.Min(m => m.TimestampMs)))
             {
                 Console.WriteLine(anonymous
                     ? $"  [hidden] {list.Count} message(s)"
-                    : $"  [{SenderLabel(fromUid, selfUid)}] {list.Count} message(s)");
+                    : $"  [{SenderLabel(fromUid, selfUid, names)}] {list.Count} message(s)");
 
                 foreach (var message in list.OrderBy(m => m.TimestampMs).ThenBy(m => m.SeqId))
                     Console.WriteLine(anonymous

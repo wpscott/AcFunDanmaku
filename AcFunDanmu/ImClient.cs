@@ -123,6 +123,9 @@ public sealed class ImClient : IAsyncDisposable
     /// <summary>Raised for each connection-state change: register accepted, monitoring live, token rejected, stopped.</summary>
     public event Action<ImClient, ImStatus>? StatusChanged;
 
+    /// <summary>Raised once per session list, so a caller can resolve the accounts it names.</summary>
+    public event Action<ImClient, IReadOnlyList<ChatSession>>? SessionsReceived;
+
     private void RaiseStatus(ImConnectionState state, string? detail = null, int errorCode = 0)
     {
         _logger.LogInformation("Private-message socket {State}{Detail}", state,
@@ -393,10 +396,19 @@ public sealed class ImClient : IAsyncDisposable
 
         foreach (var session in response.Sessions)
         {
-            _logger.LogInformation("SESSION uid={Uid} cat={Category} targetType={TargetType} accountType={AccountType} unread={Unread} latest={LatestType}/{LatestTitle}",
-                session.Target?.Uid ?? 0, session.CategoryId, session.ChatTargetType, session.AccountType,
-                session.UnreadMsgCount, session.LatestMessage.Count > 0 ? session.LatestMessage[0].ContentType : -1,
-                session.LatestMessage.Count > 0 ? session.LatestMessage[0].Title : "");
+            _logger.LogInformation(
+                "Conversation {TargetId} ({TargetType}, category {Category}): {Unread} unread, max seq {MaxSeq}",
+                session.Target?.Uid ?? 0, session.ChatTargetType, session.CategoryId, session.UnreadMsgCount,
+                session.MaxSeqId);
+        }
+
+        try
+        {
+            SessionsReceived?.Invoke(this, response.Sessions);
+        }
+        catch (Exception ex)
+        {
+            _logger.LogError(ex, "SessionsReceived handler threw");
         }
     }
 
