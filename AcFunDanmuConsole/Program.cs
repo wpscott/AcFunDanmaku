@@ -113,25 +113,9 @@ internal class Program
         using var loggerFactory = new LoggerFactory().AddSerilog();
         await using var client = new Client(loggerFactory.CreateLogger<Client>());
 
-        Log.Information("Login file: {Path}", LoginStore.DefaultPath);
-
-        var identity = await client.TryRestoreLoginAsync();
+        var identity = await ResolveLoginAsync(client, imagePath, allowQr: true);
 
         if (identity is null)
-        {
-            identity = await client.LoginWithQrCodeAsync(challenge =>
-            {
-                File.WriteAllBytes(imagePath, challenge.ToPngBytes());
-
-                var modules = QrCodeImage.ExtractModules(QrCodeImage.DecodePng(challenge.ToPngBytes()));
-                Console.WriteLine(QrCodeImage.ToConsoleText(modules, useAnsi: !Console.IsOutputRedirected));
-
-                Log.Information("Scan the code above, or {Path}, before {ExpiresAt:HH:mm:ss}",
-                    Path.GetFullPath(imagePath), challenge.ExpiresAt);
-            });
-        }
-
-        if (identity == null)
         {
             Log.Warning("QR login did not complete");
             return;
@@ -353,32 +337,65 @@ internal class Program
 
     private static async Task RunPrivateMessageSocketAsync(Client client, ILogger<ImClient> logger)
     {
-        for (var attempt = 0; attempt < 60; attempt++)
+        var identity = await ResolveLoginAsync(client, "qr.png", allowQr: false);
+
+        // Without saved cookies the live connection still yields an identity, visitor or signed in.
+        for (var attempt = 0; identity is null && attempt < 60; attempt++)
         {
-            var identity = client.CreatePrivateMessageIdentity();
-            if (identity != null)
-            {
-                await using var im = new ImClient(identity, logger);
-
-                Subscribe(im, identity.UserId);
-
-                using var cts = new CancellationTokenSource(TimeSpan.FromSeconds(30));
-                try
-                {
-                    await im.RunAsync(cts.Token);
-                }
-                catch (Exception ex)
-                {
-                    Log.Error(ex, "Private-message socket failed");
-                }
-
-                return;
-            }
-
             await Task.Delay(500);
+            identity = client.CreatePrivateMessageIdentity();
         }
 
-        Log.Warning("Private-message socket skipped: the live client never authenticated");
+        if (identity is null)
+        {
+            Log.Warning("Private-message socket skipped: no saved login and the live client never authenticated");
+            return;
+        }
+
+        await using var im = new ImClient(identity, logger);
+
+        Subscribe(im, identity.UserId);
+
+        using var cts = new CancellationTokenSource(TimeSpan.FromSeconds(30));
+        try
+        {
+            await im.RunAsync(cts.Token);
+        }
+        catch (OperationCanceledException)
+        {
+            Log.Information("Private-message socket stopped after its window");
+        }
+        catch (Exception ex)
+        {
+            Log.Error(ex, "Private-message socket failed");
+        }
+    }
+
+    /// <summary>Restores the saved login, and falls back to a QR challenge when the caller passes <paramref name="allowQr"/>.</summary>
+    /// <remarks>
+    /// The check exchanges the saved cookies for an app token; rejected cookies yield a visitor token,
+    /// which cannot own a mailbox. A terminal cannot render the code reliably, so the QR also goes to a PNG.
+    /// </remarks>
+    private static async Task<LinkIdentity?> ResolveLoginAsync(Client client, string imagePath, bool allowQr)
+    {
+        Log.Information("Login file: {Path}", LoginStore.DefaultPath);
+
+        var identity = await client.TryRestoreLoginAsync();
+
+        if (identity is not null || !allowQr) return identity;
+
+        identity = await client.LoginWithQrCodeAsync(challenge =>
+        {
+            File.WriteAllBytes(imagePath, challenge.ToPngBytes());
+
+            var modules = QrCodeImage.ExtractModules(QrCodeImage.DecodePng(challenge.ToPngBytes()));
+            Console.WriteLine(QrCodeImage.ToConsoleText(modules, useAnsi: !Console.IsOutputRedirected));
+
+            Log.Information("Scan the code above, or {Path}, before {ExpiresAt:HH:mm:ss}",
+                Path.GetFullPath(imagePath), challenge.ExpiresAt);
+        });
+
+        return identity;
     }
 
     private static void HandleSignal(Client sender, string messageType, ByteString payload)
