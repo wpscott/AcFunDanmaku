@@ -7,7 +7,7 @@ namespace AcFunDanmu.Tests;
 
 public class UserDirectoryTests
 {
-    private const string CardsJson = """
+    private const string TwoUsers = """
         {"result":0,"users":[{"id":42,"name":"alice","headUrl":"https://example.test/a.png"},{"id":7,"name":"bob"}]}
         """;
 
@@ -36,7 +36,7 @@ public class UserDirectoryTests
     [Fact]
     public async Task ResolvesOnlyTheMissingAccounts()
     {
-        var handler = new StubHandler(CardsJson);
+        var handler = new StubHandler(TwoUsers);
         using var http = new HttpClient(handler);
         using var cards = new UserCardClient(http);
         var directory = new UserDirectory(cards);
@@ -50,9 +50,9 @@ public class UserDirectoryTests
     }
 
     [Fact]
-    public async Task SecondLookupDoesNotCallTheApi()
+    public async Task SecondLookupInsideTheWindowDoesNotCallTheApi()
     {
-        var handler = new StubHandler(CardsJson);
+        var handler = new StubHandler(TwoUsers);
         using var http = new HttpClient(handler);
         using var cards = new UserCardClient(http);
         var directory = new UserDirectory(cards);
@@ -63,8 +63,45 @@ public class UserDirectoryTests
         Assert.Equal(1, handler.Calls);
     }
 
+    [Fact]
+    public async Task RefetchesAfterTheRefreshWindow()
+    {
+        var handler = new StubHandler(TwoUsers);
+        using var http = new HttpClient(handler);
+        using var cards = new UserCardClient(http);
+        var directory = new UserDirectory(cards, TimeSpan.FromMilliseconds(1));
+
+        await directory.ResolveAsync([42], TestContext.Current.CancellationToken);
+
+        handler.Body = """{"result":0,"users":[{"id":42,"name":"alice-renamed","headUrl":"https://example.test/b.png"}]}""";
+        await Task.Delay(20, TestContext.Current.CancellationToken);
+
+        await directory.ResolveAsync([42], TestContext.Current.CancellationToken);
+
+        Assert.Equal("alice-renamed", directory.Label(42));
+        Assert.Equal(2, handler.Calls);
+    }
+
+    [Fact]
+    public async Task RememberKeepsTheKnownAvatar()
+    {
+        var handler = new StubHandler(TwoUsers);
+        using var http = new HttpClient(handler);
+        using var cards = new UserCardClient(http);
+        var directory = new UserDirectory(cards);
+
+        await directory.ResolveAsync([42], TestContext.Current.CancellationToken);
+        directory.Remember(42, "alice-new");
+
+        Assert.True(directory.TryGet(42, out var profile));
+        Assert.Equal("alice-new", profile.Name);
+        Assert.Equal("https://example.test/a.png", profile.HeadUrl);
+    }
+
     private sealed class StubHandler(string body) : HttpMessageHandler
     {
+        public string Body { get; set; } = body;
+
         public int Calls { get; private set; }
 
         public string LastBody { get; private set; } = string.Empty;
@@ -77,7 +114,7 @@ public class UserDirectoryTests
 
             return new HttpResponseMessage(HttpStatusCode.OK)
             {
-                Content = new StringContent(body, Encoding.UTF8, "application/json"),
+                Content = new StringContent(Body, Encoding.UTF8, "application/json"),
             };
         }
     }
