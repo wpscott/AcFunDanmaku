@@ -19,8 +19,11 @@ using Timer = System.Timers.Timer;
 
 namespace AcFunDanmuConsole;
 
-internal class Program
+internal partial class Program
 {
+    /// <summary>What the private-message mode should do for this run.</summary>
+    private sealed record PmOptions(string ImagePath, long[] Targets, bool Stream, bool Backfill, bool Anonymous);
+
     private static async Task Main(string[] args)
     {
         Log.Logger = new LoggerConfiguration()
@@ -51,8 +54,10 @@ internal class Program
             var targets = positional.Length > 1 && long.TryParse(positional[1], out var target) ? new[] { target } : [];
 
             // Grouped output is the default; --stream keeps the socket open and prints messages as they arrive.
-            return RunPrivateMessageAsync(imagePath, targets, args.Contains("--stream"), args.Contains("--backfill"),
-                args.Contains("--anonymous"), args.Contains("--categories"));
+            var options = new PmOptions(imagePath, targets, args.Contains("--stream"),
+                args.Contains("--backfill"), args.Contains("--anonymous"));
+
+            return RunPrivateMessageAsync(options);
         }
 
         if (args.Length == 0 || !long.TryParse(args[0], out var id)) return Task.CompletedTask;
@@ -105,16 +110,15 @@ internal class Program
     /// Opens the private-message socket, reusing a saved login when it still works and showing a QR code otherwise.
     /// </summary>
     /// <remarks>
-    /// This checks the saved cookies by exchanging them for an app token; rejected cookies yield a visitor token,
-    /// which cannot own a mailbox. It writes the code to a PNG because a terminal cannot render it reliably.
+    /// The login exchange trades the saved cookies for an app token; rejected cookies yield a visitor token,
+    /// a mailbox. A terminal cannot render the code, so the QR also goes to a PNG.
     /// </remarks>
-    private static async Task RunPrivateMessageAsync(string imagePath, long[] pullTargets, bool stream = false,
-        bool backfill = false, bool anonymous = false, bool categories = false)
+    private static async Task RunPrivateMessageAsync(PmOptions options)
     {
         using var loggerFactory = new LoggerFactory().AddSerilog();
         await using var client = new Client(loggerFactory.CreateLogger<Client>());
 
-        var identity = await ResolveLoginAsync(client, imagePath, allowQr: true);
+        var identity = await ResolveLoginAsync(client, options.ImagePath, allowQr: true);
 
         if (identity is null)
         {
@@ -123,27 +127,21 @@ internal class Program
         }
 
         using var cards = new UserCardClient(identity.Cookies, loggerFactory.CreateLogger<UserCardClient>());
-
         var directory = new UserDirectory(cards);
+
         await using var im = new ImClient(identity, loggerFactory.CreateLogger<ImClient>())
         {
-            PullOnConnect = pullTargets,
-            BackfillOnConnect = backfill,
+            PullOnConnect = options.Targets,
+            BackfillOnConnect = options.Backfill,
         };
 
-        if (categories)
+        if (!options.Stream && options.Backfill)
         {
-            await ProbeCategoriesAsync(im).ConfigureAwait(false);
+            await RunGroupedAsync(im, identity.UserId, options.Anonymous, directory).ConfigureAwait(false);
             return;
         }
 
-        if (!stream && backfill)
-        {
-            await RunGroupedAsync(im, identity.UserId, anonymous, directory).ConfigureAwait(false);
-            return;
-        }
-
-        if (!stream)
+        if (!options.Stream)
         {
             // This mode asks for no history: let the session list arrive, then exit.
             _ = im.RunAsync();
@@ -153,31 +151,18 @@ internal class Program
 
         im.SessionsReceived += (_, sessions) =>
         {
-            if (anonymous) return;
+            if (options.Anonymous) return;
 
             var ids = sessions.Select(session => session.Target?.Uid ?? 0).Where(id => id > 0).ToArray();
 
             directory.ResolveAsync(ids).GetAwaiter().GetResult();
         };
 
-        Subscribe(im, identity.UserId, anonymous, directory);
+        Subscribe(im, identity.UserId, options.Anonymous, directory);
 
         await im.RunAsync();
     }
 
-    private static async Task ProbeCategoriesAsync(ImClient im)
-    {
-        _ = im.RunAsync();
-
-        await Task.Delay(TimeSpan.FromSeconds(6)).ConfigureAwait(false);
-
-        for (var category = 1; category <= 5; category++)
-        {
-            Log.Information("Asking for session category {Category}", category);
-            await im.SendSessionListAsync(categoryId: category).ConfigureAwait(false);
-            await Task.Delay(TimeSpan.FromSeconds(2)).ConfigureAwait(false);
-        }
-    }
 
     private static void Subscribe(ImClient im, long selfUid, bool anonymous = false, UserDirectory? directory = null)
     {
@@ -371,7 +356,7 @@ internal class Program
     /// <summary>Restores the saved login, and falls back to a QR challenge when the caller passes <paramref name="allowQr"/>.</summary>
     /// <remarks>
     /// The check exchanges the saved cookies for an app token; rejected cookies yield a visitor token,
-    /// which cannot own a mailbox. A terminal cannot render the code reliably, so the QR also goes to a PNG.
+    /// a mailbox. A terminal cannot draw the code, so the QR also goes to a PNG.
     /// </remarks>
     private static async Task<LinkIdentity?> ResolveLoginAsync(Client client, string imagePath, bool allowQr)
     {
