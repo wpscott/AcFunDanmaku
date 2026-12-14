@@ -41,7 +41,9 @@ public sealed record NotifyItem(
     string Avatar,
     long ResourceId,
     int ResourceType,
-    string Text);
+    string Text,
+    int GiftCount = 0,
+    string GiftId = "");
 
 /// <summary>One page of a category, with the total the badge would show.</summary>
 public sealed record NotifyPage(int TotalCount, string? Cursor, IReadOnlyList<NotifyItem> Items);
@@ -180,9 +182,14 @@ public sealed class NotifyClient : IDisposable
 
     private static void AddOld(List<NotifyItem> items, JsonElement content)
     {
-        var text = Text(content, "commentContent");
+        var text = Text(content, "notifyContent");
+        if (string.IsNullOrEmpty(text)) text = Text(content, "commentContent");
         if (string.IsNullOrEmpty(text)) text = Text(content, "body");
         if (string.IsNullOrEmpty(text)) text = Text(content, "title");
+
+        var count = Number(content, "giftCount");
+        if (count == 0) count = Number(content, "bananaCount");
+        if (count == 0) count = Number(content, "count");
 
         items.Add(new NotifyItem(
             Number(content, "notifyId"),
@@ -193,7 +200,9 @@ public sealed class NotifyClient : IDisposable
             Text(content, "userImg"),
             Number(content, "resourceId"),
             (int)Number(content, "resourceType"),
-            text));
+            text,
+            (int)count,
+            Text(content, "giftId")));
     }
 
     private static long Number(JsonElement element, string property) =>

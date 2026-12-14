@@ -62,6 +62,27 @@ public class NotifyClientTests
     }
 
     [Fact]
+    public async Task ParsesRewardNotificationsWithTheirCurrency()
+    {
+        const string reward = """
+            {"result":0,"totalCount":1,"notifies":[{"notifyId":50,"notifyType":18,"timestamp":1300,
+              "userId":42,"userName":"alice","giftCount":50,"giftId":"peach",
+              "notifyContent":"visited your page and threw 50 peaches"}]}
+            """;
+        var handler = new StubHandler(reward);
+        using var http = new HttpClient(handler);
+        using var client = new NotifyClient(http);
+
+        var page = await client.GetPageAsync(NotifyCategory.System, cancellationToken: TestContext.Current.CancellationToken);
+
+        var item = Assert.Single(page.Items);
+        Assert.Equal(18, item.NotifyType);
+        Assert.Equal(50, item.GiftCount);
+        Assert.Equal("peach", item.GiftId);
+        Assert.Equal("visited your page and threw 50 peaches", item.Text);
+    }
+
+    [Fact]
     public async Task ParsesTheOldShape()
     {
         var handler = new StubHandler(OldPage);
