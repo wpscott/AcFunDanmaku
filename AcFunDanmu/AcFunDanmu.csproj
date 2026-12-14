@@ -16,6 +16,8 @@
     <RepositoryUrl>https://github.com/wpscott/AcFunDanmaku/tree/master/AcFunDanmu</RepositoryUrl>
     <RepositoryType>git</RepositoryType>
     <PackageReadmeFile>README.md</PackageReadmeFile>
+    <PackageTags>acfun;danmaku;live;websocket</PackageTags>
+    <PackageReleaseNotes>3.0.0：net10.0 与 netstandard2.1 双目标；klink WebSocket 直播链路；私信、通知、用户资料与 C ABI 本机库。详见仓库 CHANGELOG.md。</PackageReleaseNotes>
     <DebugType>embedded</DebugType>
     <AllowUnsafeBlocks>true</AllowUnsafeBlocks>
   </PropertyGroup>
