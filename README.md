@@ -48,6 +48,10 @@ client.Start(主播ID);
 7. 发布：运行`dotnet publish`生成NativeAOT产物。仓库不跟踪`tools/`目录，发布与体积检查脚本只在本地保留
 8. 提交前自检：`dotnet build ./AcFunDanmaku.slnx -c Release`和`-c Debug`各跑一次，再用`dotnet run --project ./AcFunDanmu.Tests/AcFunDanmu.Tests.csproj -c Release`跑测试。proto重新生成与发布体积门槛由本地`tools/`脚本检查
 
+## 本地工具
+
+工具脚本与协议资料的说明见[本地工具文档](docs/tools/README.md)。
+
 # 有问题？
 1. 提交Issue
 2. 搜索QQ频道“AcFun开源⑨课”
