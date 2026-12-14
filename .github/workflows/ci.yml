@@ -1,10 +1,7 @@
 name: ci
 
-# Runs every gate that does not need the network or a signed-in account: both build configurations, the test
-# suite (which carries the codec and allocation budgets), the proto regeneration check, and the publish size
-# gate. The commands live in tools/verify-all.ps1 so a local run and this job cannot drift apart.
-#
-# Gate G-B (live session) needs the network, so it runs by hand. Gate G-D runs offline through tools/har-replay.
+# Builds both configurations and runs the test suite. tools/ holds the proto regeneration, publish size and
+# offline HAR replay scripts; this repository does not track that folder.
 
 permissions:
   contents: read
@@ -26,17 +23,17 @@ jobs:
         with:
           dotnet-version: '10.0.x'
 
-      - name: Fetch protoc 32.0
+      - name: Build (Release)
+        run: dotnet build ./AcFunDanmaku.slnx -c Release --nologo
+
+      - name: Build (Debug)
+        run: dotnet build ./AcFunDanmaku.slnx -c Debug --nologo
+
+      - name: Test
         shell: pwsh
         run: |
-          $url = 'https://github.com/protocolbuffers/protobuf/releases/download/v32.0/protoc-32.0-win64.zip'
-          $zip = Join-Path $env:RUNNER_TEMP 'protoc32.zip'
-          Invoke-WebRequest -Uri $url -OutFile $zip -UseBasicParsing
-          Expand-Archive -Path $zip -DestinationPath (Join-Path $env:RUNNER_TEMP 'protoc32') -Force
-          $protoc = Join-Path $env:RUNNER_TEMP 'protoc32/bin/protoc.exe'
-          "PROTOC=$protoc" | Out-File -FilePath $env:GITHUB_ENV -Append -Encoding utf8
-          & $protoc --version
-
-      - name: Verify all gates
-        shell: pwsh
-        run: ./tools/verify-all.ps1
+          $output = & dotnet run --project ./AcFunDanmu.Tests/AcFunDanmu.Tests.csproj -c Release 2>&1
+          $output | Select-String -Pattern 'Total:' | Select-Object -First 1
+          $text = $output -join "`n"
+          if ($text -match 'Failed:\s*[1-9]') { throw 'tests failed' }
+          if ($text -notmatch 'Failed:\s*0') { throw 'test summary does not report Failed: 0' }
