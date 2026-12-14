@@ -42,10 +42,11 @@ public class BadgeStateStoreTests
     }
 
     [Fact]
-    public void CorruptFileLoadsEmpty()
-    {
-        var path = Path.Combine(AppContext.BaseDirectory, "badge-state-tests", $"badges-{Guid.NewGuid():N}.json");
-        File.WriteAllText(path, "{not json");
+      public void CorruptFileLoadsEmpty()
+      {
+          var path = Path.Combine(AppContext.BaseDirectory, "badge-state-tests", $"badges-{Guid.NewGuid():N}.json");
+          Directory.CreateDirectory(Path.GetDirectoryName(path)!);
+          File.WriteAllText(path, "{not json");
 
         try
         {
